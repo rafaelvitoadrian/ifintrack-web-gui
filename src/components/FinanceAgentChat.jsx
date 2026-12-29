@@ -311,7 +311,7 @@ function AgentThread({ thread, session, hidden, setBusy, onNew, onHistory }) {
         <Notice>
           {thread.stage2
             ? "Periksa usulan sebelum menyetujui perubahan. Lampiran JPG, PNG atau PDF teks hingga 5 MB diproses AI. Teks lampiran disimpan hingga 7 hari."
-            : "Mode baca saja. Asisten dapat merangkum data rekening Anda."}
+            : "Mode baca saja. Asisten dapat merangkum data kantong Anda."}
         </Notice>
         {!messages.length && !question && !busy && (
           <ChatStarters inputRef={inputRef} setQuestion={setQuestion} />

@@ -81,6 +81,52 @@ test("user updates require Approve and never include the admin password on a res
   );
 });
 
+test("users change only their own password, with the ID from their session", async (t) => {
+  t.after(installPermissionPolicy(({ requirements }) => !requirements.length));
+  const calls = [];
+  mock(t, async (url, opts) => {
+    calls.push([opts.method, new URL(url).pathname, opts.body]);
+    return new Response("true", {
+      headers: calls.length === 1 ? { "X-User-Id": "7" } : {},
+    });
+  });
+  await API.changeOwnPassword("current-pass", "replacement-pass");
+  assert.equal(calls[0][1], "/api/v1/akunkeuangan/test");
+  assert.equal(calls[1][1], "/api/v2/user/change-password");
+  assert.deepEqual(JSON.parse(calls[1][2]), {
+    identUser: 7,
+    newPassword: "replacement-pass",
+    currentPassword: "current-pass",
+  });
+  // An older server does not say who the user is; nothing is changed then.
+  await assert.rejects(API.changeOwnPassword("a", "b"), /belum mendukung/);
+  assert.equal(calls.length, 3);
+});
+
+test("deleting reports why the server refused and needs its confirmation", async (t) => {
+  t.after(installPermissionPolicy(() => true));
+  let answer = () => Response.json(true);
+  const paths = [];
+  mock(t, async (url, opts) => {
+    paths.push(`${opts.method} ${new URL(url).pathname}`);
+    return answer();
+  });
+  await API.deleteTransaksi(3);
+  await API.deleteKategori(4);
+  await API.deleteAkun(5);
+  assert.deepEqual(paths, [
+    "DELETE /api/v1/transaksikeuangan/3",
+    "DELETE /api/v1/category/4",
+    "DELETE /api/v1/akunkeuangan/5",
+  ]);
+  await assert.rejects(API.deleteAkun("x"), /ID data tidak valid/);
+  answer = () => Response.json({ error: "Conflict" }, { status: 409 });
+  await assert.rejects(API.deleteKategori(4), /masih dipakai transaksi/);
+  await assert.rejects(API.deleteAkun(5), /Hapus transaksinya dulu/);
+  answer = () => new Response("");
+  await assert.rejects(API.deleteTransaksi(3), /belum terkonfirmasi/);
+});
+
 test("only a revoked active session causes a logout", async (t) => {
   let expired = 0;
   t.after(API.onSessionExpired(() => expired++));

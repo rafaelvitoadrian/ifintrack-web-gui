@@ -76,6 +76,7 @@ function Workspace() {
     permissions,
     permissionsReady,
     canRoute,
+    can,
   } = useApp();
   const allowed = Object.keys(routes).filter(canRoute);
   const currentAllowed = canRoute(tabs.active.route);
@@ -140,15 +141,21 @@ function Workspace() {
                   key={`${tabs.active.id}:${tabs.active.route}:${tabs.active.version || 0}:${account.id}:${session.host}`}
                 />
               ) : (
-                <Panel title="Rekening aktif">
+                <Panel title="Kantong">
                   <Empty>
-                    <h1>Pilih rekening untuk mulai</h1>
+                    <h1>
+                      {accounts.data?.length
+                        ? "Pilih kantong untuk mulai"
+                        : "Buat kantong pertama Anda"}
+                    </h1>
                     <p>
                       {!accounts.data?.length
-                        ? "Belum ada akun keuangan. Buat akun dahulu."
+                        ? can("akun", "initiate")
+                          ? "Kantong menyimpan saldo dan transaksi, misalnya Dompet, Tabungan, atau rekening bank Anda."
+                          : "Anda belum punya kantong dan belum diizinkan membuatnya. Hubungi administrator untuk meminta akses."
                         : tabs.active.akunId != null
-                          ? "Rekening yang dipilih sudah tidak tersedia. Silakan pilih ulang."
-                          : "Setiap tab memiliki rekening aktifnya sendiri."}
+                          ? "Kantong yang dipilih sudah tidak tersedia. Silakan pilih ulang."
+                          : "Setiap tab bisa memakai kantong yang berbeda."}
                     </p>
                     {accounts.data?.length > 0 && (
                       <div className="start-accounts">
@@ -169,9 +176,20 @@ function Workspace() {
                         {accounts.data.length > 3 && <AccountPicker />}
                       </div>
                     )}
-                    <Button permission="akun" onClick={() => go("akun")}>
-                      Kelola akun
-                    </Button>
+                    {accounts.data?.length ? (
+                      <Button permission="akun" onClick={() => go("akun")}>
+                        Kelola kantong
+                      </Button>
+                    ) : (
+                      <Button
+                        permission="akun"
+                        access="initiate"
+                        variant="primary"
+                        onClick={() => go("akun", { create: true })}
+                      >
+                        + Buat kantong
+                      </Button>
+                    )}
                   </Empty>
                 </Panel>
               )}

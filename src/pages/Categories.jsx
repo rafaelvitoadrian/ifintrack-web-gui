@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { API } from "../services/api.js";
 import { CFG } from "../services/config.js";
 import { useResource } from "../hooks/useResource.js";
+import { useDelete } from "../hooks/useDelete.js";
 import { useApp } from "../store/AppProvider.jsx";
 import { fmtDateTime } from "../utils/format.js";
 import {
@@ -24,6 +25,9 @@ export default function Categories() {
   const dialogs = useDialogs();
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
+  const remove = useDelete("kategori", "kategori", API.deleteKategori, () =>
+    resource.reload(),
+  );
   const list = resource.data || [];
   const filtered = list.filter(
     (row) =>
@@ -59,7 +63,10 @@ export default function Categories() {
           label: "Arah kategori",
           type: "select",
           value: row?.category_type || 1,
-          options: CFG.direction,
+          options: CFG.direction.map(({ value, short }) => ({
+            value,
+            label: short,
+          })),
         },
       ],
       onSubmit: async (values) => {
@@ -90,16 +97,33 @@ export default function Categories() {
         <>
           <p>{warning}</p>
           <RecordDetails record={record} hideIds />
-          <Button
-            permission="kategori"
-            access="initiate"
-            onClick={() => {
-              close();
-              edit(record);
-            }}
-          >
-            Edit
-          </Button>
+          <div className="actions">
+            <Button
+              permission="kategori"
+              access="initiate"
+              onClick={() => {
+                close();
+                edit(record);
+              }}
+            >
+              Edit
+            </Button>
+            <Button
+              permission="kategori"
+              access="initiate"
+              variant="danger"
+              onClick={() => {
+                close();
+                remove(
+                  row.id,
+                  row.category_name,
+                  "Kategori yang masih dipakai transaksi tidak dapat dihapus.",
+                );
+              }}
+            >
+              Hapus
+            </Button>
+          </div>
         </>
       ),
     });
@@ -191,9 +215,8 @@ export default function Categories() {
               },
               {
                 key: "akunKeuangan",
-                label: "Rekening",
-                render: (row) =>
-                  row.akunKeuangan?.accountNumber || account.accountNumber,
+                label: "Kantong",
+                render: (row) => row.akunKeuangan?.name || account.name,
               },
               {
                 key: "createdDate",

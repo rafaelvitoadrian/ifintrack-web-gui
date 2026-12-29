@@ -269,7 +269,7 @@ export function ChatComposer({
                   <ComposerIcon name="close" />
                 </button>
                 {!documentMode && (
-                  <Field label="Rekening untuk struk">
+                  <Field label="Kantong untuk struk">
                     <select
                       value={receiptAccountId}
                       disabled={disabled || voice.listening}
@@ -277,7 +277,7 @@ export function ChatComposer({
                         setReceiptAccountId(event.target.value)
                       }
                     >
-                      <option value="">Pilih rekening</option>
+                      <option value="">Pilih kantong</option>
                       {accounts.map((account) => (
                         <option key={account.id} value={account.id}>
                           {account.name}

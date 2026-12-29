@@ -179,7 +179,7 @@ test("stop cancels a pending request, and legacy chat remains available", async 
   ).toHaveCount(0);
   await page.getByRole("button", { name: "Chat lama", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Tanya AI · semua rekening" }),
+    page.getByRole("heading", { name: "Tanya AI · semua kantong" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Analisis baru", exact: true }),

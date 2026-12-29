@@ -201,7 +201,7 @@ export function AppProvider({ children }) {
     if (!notice) return;
     const timer = setTimeout(
       () => setNotice(null),
-      notice.tone === "danger" ? 12000 : 6000,
+      notice.tone === "success" ? 4000 : 12000,
     );
     return () => clearTimeout(timer);
   }, [notice]);

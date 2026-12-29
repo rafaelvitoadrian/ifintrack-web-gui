@@ -244,7 +244,7 @@ test("agent restores thread history, retains minimized drafts, creates a thread 
   await drawer.getByRole("button", { name: "Chat lama", exact: true }).click();
   await expect(
     drawer.getByRole("heading", {
-      name: "Tanya AI · semua rekening",
+      name: "Tanya AI · semua kantong",
       exact: true,
     }),
   ).toBeVisible();

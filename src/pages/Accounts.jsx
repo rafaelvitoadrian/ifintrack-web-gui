@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icon.jsx";
 import { API } from "../services/api.js";
 import { CFG } from "../services/config.js";
 import { Payload } from "../utils/payload.js";
 import { fmtDateTime, fmtMoney } from "../utils/format.js";
+import { useDelete } from "../hooks/useDelete.js";
 import { useApp } from "../store/AppProvider.jsx";
 import {
   Button,
@@ -24,11 +25,12 @@ export const activationField = (value) => ({
   options: Payload.ACTIVATION_TYPES,
 });
 export default function Accounts() {
-  const { accounts, account, selectAccount, go, refresh, notify, can } =
+  const { accounts, account, selectAccount, go, refresh, notify, can, tabs } =
     useApp();
   const dialogs = useDialogs();
   const [query, setQuery] = useState("");
   const [onlyActive, setOnlyActive] = useState(false);
+  const remove = useDelete("akun", "kantong", API.deleteAkun, refresh);
   async function edit(row) {
     if (!can("akun", "initiate")) return;
     try {
@@ -36,8 +38,8 @@ export default function Accounts() {
       dialogs.form({
         permission: "akun",
         title: record
-          ? `Edit akun ${CFG.development ? `#${record.id}` : record.name}`
-          : "Buat Akun Keuangan",
+          ? `Edit kantong ${CFG.development ? `#${record.id}` : record.name}`
+          : "Buat kantong",
         note: CFG.development
           ? record
             ? CFG.notes.akunUpdateNote
@@ -48,7 +50,7 @@ export default function Accounts() {
             ? [
                 {
                   name: "accountNumber",
-                  label: "No. rekening",
+                  label: "Nomor kantong",
                   type: "static",
                   value: record.accountNumber,
                 },
@@ -62,7 +64,7 @@ export default function Accounts() {
             : []),
           {
             name: "name",
-            label: "Nama akun",
+            label: "Nama kantong",
             required: true,
             value: record?.name || "",
           },
@@ -76,7 +78,7 @@ export default function Accounts() {
             ? [
                 {
                   name: "accountType",
-                  label: "Jenis rekening",
+                  label: "Jenis kantong",
                   type: "number",
                   required: true,
                   value: 1,
@@ -105,15 +107,28 @@ export default function Accounts() {
         ],
         onSubmit: async (values) => {
           if (record) await API.updateAkun(record, values);
-          else await API.createAkun(values);
+          else {
+            const created = await API.createAkun(values);
+            const id = created.data?.id ?? created.data?.ident;
+            // The first pocket is what every other page waits for.
+            if (!accounts.data?.length && id) selectAccount(id);
+          }
           refresh();
-          notify("Akun berhasil disimpan.");
+          notify("Kantong berhasil disimpan.");
         },
       });
     } catch (error) {
       notify(error.message, "danger");
     }
   }
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!tabs.active.params?.create || opened.current) return;
+    opened.current = true;
+    // Forget the request, so that reloading the page does not ask again.
+    tabs.dispatch({ type: "account", id: tabs.active.akunId });
+    edit();
+  }, [tabs.active.params?.create]);
   async function detail(row) {
     let record = row;
     let warning = "";
@@ -125,15 +140,13 @@ export default function Accounts() {
       warning = "Detail gagal dimuat; menampilkan data daftar.";
     }
     dialogs.open({
-      title: `Detail akun ${CFG.development ? `#${row.id}` : row.name}`,
+      title: `Detail kantong ${CFG.development ? `#${row.id}` : row.name}`,
       render: (close) => (
         <div className="stack">
           {warning && <p>{warning}</p>}
           <RecordDetails record={record} />
           <div className="actions">
-            <CopyButton value={record.accountNumber}>
-              Salin no. rekening
-            </CopyButton>
+            <CopyButton value={record.accountNumber}>Salin nomor</CopyButton>
             <Button
               permission="transaksi"
               onClick={() => {
@@ -153,6 +166,21 @@ export default function Accounts() {
               }}
             >
               Edit
+            </Button>
+            <Button
+              permission="akun"
+              access="initiate"
+              variant="danger"
+              onClick={() => {
+                close();
+                remove(
+                  record.id,
+                  record.name,
+                  "Hapus dulu transaksi dan kategorinya. Kantong yang masih berisi data tidak dapat dihapus.",
+                );
+              }}
+            >
+              Hapus
             </Button>
           </div>
         </div>
@@ -174,7 +202,7 @@ export default function Accounts() {
   return (
     <>
       <PageHeader
-        title="Akun Keuangan"
+        title="Kantong"
         subtitle="Pilih kantong untuk melihat atau mencatat transaksi."
       >
         <Button
@@ -183,7 +211,7 @@ export default function Accounts() {
           variant="primary"
           onClick={() => edit()}
         >
-          + Buat akun
+          + Buat kantong
         </Button>
         <Button onClick={refresh}>Muat ulang</Button>
       </PageHeader>
@@ -207,15 +235,15 @@ export default function Accounts() {
         title="Kantong saya"
         actions={
           <span className="result-count" role="status">
-            {rows.length} rekening
+            {rows.length} kantong
           </span>
         }
       >
         <div className="toolbar">
           <input
-            aria-label="Cari akun"
+            aria-label="Cari kantong"
             type="search"
-            placeholder="Cari nama atau nomor rekening…"
+            placeholder="Cari nama atau nomor kantong…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -225,7 +253,7 @@ export default function Accounts() {
               checked={onlyActive}
               onChange={(event) => setOnlyActive(event.target.checked)}
             />
-            Hanya akun aktif
+            Hanya kantong aktif
           </label>
         </div>
         <Resource resource={accounts}>
@@ -233,7 +261,7 @@ export default function Accounts() {
             <Empty>
               {accounts.data?.length
                 ? "Tidak ada kantong yang cocok."
-                : "Buat akun untuk mulai mencatat transaksi."}
+                : "Belum ada kantong. Buat satu untuk mulai mencatat transaksi."}
             </Empty>
           )}
           <ul className="account-list">

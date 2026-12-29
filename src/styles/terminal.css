@@ -426,6 +426,17 @@ td .actions {
   max-width: 320px;
   overflow-wrap: anywhere;
 }
+/* Short words stay whole; long role and profile codes may break instead. */
+.management-list
+  td:is(
+    [data-field="name"],
+    [data-field="email"],
+    [data-field="username"],
+    [data-field="status"],
+    [data-field="activationStatus"]
+  ) {
+  overflow-wrap: break-word;
+}
 .management-row-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -992,9 +1003,13 @@ summary {
 }
 .toast {
   position: fixed;
-  right: 20px;
-  bottom: 45px;
+  /* Over the search bar, where no action waits; clicks pass through to the page. */
+  top: calc(10px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
   max-width: min(480px, calc(100vw - 32px));
+  pointer-events: none;
   padding: 13px 16px;
   border: 1px solid var(--positive);
   background: var(--raised);
@@ -1010,6 +1025,7 @@ summary {
   border-color: var(--accent);
 }
 .toast button {
+  pointer-events: auto;
   padding: 0 6px;
 }
 .log-drawer {

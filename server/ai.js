@@ -32,7 +32,8 @@ const { normalizeAccountDto, normalizeCategoryDto, dtoRows } = require('./dto.js
 const { URL } = require('url');
 const { readTransactions } = require('./ai-stream.js');
 const mcp = require('./mcp.js');
-const { randomUUID } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
+const { hasPermission, permissionIndex } = require('../src/utils/permissions.js');
 const { Buffer } = require('node:buffer');
 const { ngrokHeaders } = require('./backend-headers.js');
 
@@ -168,6 +169,7 @@ function buildAiConfig({ envFile, env, log }) {
     },
 
     /* Batas & perilaku */
+    dailyLimit: Math.floor(boundedNum('ai.daily-limit', 200, 0, 100000)), // 0 = tanpa batas
     maxTransactions: num('ai.max-transactions', 0),   // 0 = semua
     includeIncome: String(get('ai.include-income', 'true')).toLowerCase() !== 'false',
     autoFallbackToCustom: String(get('ai.auto-fallback-to-custom', 'true')).toLowerCase() !== 'false',
@@ -341,7 +343,7 @@ async function callBackend(target, apiPath, token, timeoutMs, consume) {
   });
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error('Backend ' + response.status + ' pada ' + u.pathname);
+    throw Object.assign(new Error('Backend ' + response.status + ' pada ' + u.pathname), { backendStatus: response.status });
   }
   if (consume) return consume(response);
   let text;
@@ -834,6 +836,48 @@ function readBody(req) {
  * mengambil data). `target` juga hanya dipakai ke backend. Keduanya tidak
  * pernah dikirim ke AI.
  */
+/** Counts per day and user in this process; the Cloudflare site passes a shared store. */
+const counts = new Map();
+const memoryUsage = {
+  read: async (key) => counts.get(key) || 0,
+  write: async (key, count) => {
+    const day = key.split('/')[0];
+    for (const old of counts.keys()) if (!old.startsWith(day)) counts.delete(old);
+    counts.set(key, count);
+  },
+};
+
+/** The user behind a token the backend has just accepted. */
+function subjectOf(token) {
+  try { return String(JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).sub || token); }
+  catch { return token; }
+}
+
+/**
+ * Same rule as Tebby: the chat needs Initiate on "AI Chatbot" and has a daily limit.
+ * Returns what to answer when the question is refused, otherwise null. The count is
+ * approximate when one user sends several questions at the same moment.
+ */
+async function refuseChat({ target, token, cfg, usage = memoryUsage }) {
+  let profiles;
+  try { profiles = await callBackend(target, '/api/v2/user/fetchAuthorizedPermissionProfiles', token, 30000); }
+  catch (error) {
+    return error.backendStatus === 401
+      ? { status: 401, error: 'Sesi berakhir. Silakan login kembali.' }
+      : { status: 502, code: 'AI_PERMISSION_UNAVAILABLE', error: 'Izin akun belum dapat diperiksa. Coba kembali.' };
+  }
+  if (!hasPermission(permissionIndex(dtoRows(profiles)), 'ai', 'initiate'))
+    return { status: 403, code: 'AI_FORBIDDEN', retryable: false, error: 'Profil izin Anda tidak mengizinkan chat AI. Hubungi administrator.' };
+  if (!cfg.dailyLimit) return null;
+  const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); // WIB
+  const key = `${day}/${createHash('sha256').update(target + '\n' + subjectOf(token)).digest('hex')}`;
+  const used = await usage.read(key);
+  if (used >= cfg.dailyLimit)
+    return { status: 429, code: 'AI_DAILY_LIMIT', retryable: false, error: `Batas ${cfg.dailyLimit} pertanyaan per hari sudah tercapai. Coba lagi besok.` };
+  await usage.write(key, used + 1);
+  return null;
+}
+
 async function handleChat(req, res, url, ctx) {
   let cfg = ctx.cfg;
   const traceId = randomUUID();
@@ -902,6 +946,12 @@ async function handleChat(req, res, url, ctx) {
   if (!question) return sendJson(res, 400, { error: 'Pertanyaan kosong.' });
   if (question.length > MAX_QUESTION_CHARS) {
     return sendJson(res, 400, { error: 'Pertanyaan terlalu panjang (maks ' + MAX_QUESTION_CHARS + ' karakter).' });
+  }
+
+  const refusal = await refuseChat({ target, token, cfg, usage: ctx.usage });
+  if (refusal) {
+    const { status, ...answer } = refusal;
+    return sendJson(res, status, answer);
   }
 
   const started = Date.now();

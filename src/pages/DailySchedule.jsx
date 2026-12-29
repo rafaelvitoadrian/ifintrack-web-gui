@@ -54,7 +54,7 @@ export default function DailySchedule() {
         subtitle="Pantau jadwal, status, dan ketergantungan antarproses."
       >
         <Button
-          aria-expanded={connectionOpen || !!gate.error}
+          aria-expanded={connectionOpen}
           onClick={() => setConnectionOpen(!connectionOpen)}
         >
           Koneksi service
@@ -63,7 +63,7 @@ export default function DailySchedule() {
           Periksa ulang
         </Button>
       </PageHeader>
-      {(connectionOpen || gate.error) && (
+      {connectionOpen && (
         <Panel title="Koneksi service">
           <div className="panel-body">
             <Form
@@ -89,10 +89,25 @@ export default function DailySchedule() {
         </Panel>
       )}
       {gate.error ? (
-        <>
-          <Notice tone="danger">Service not ready</Notice>
-          <ErrorBox error={gate.error} retry={gate.reload} />
-        </>
+        <Panel title="Layanan jadwal belum terhubung">
+          <div className="panel-body stack">
+            <p>
+              {gate.error.status === 403
+                ? "Situs ini belum diizinkan menghubungi alamat layanan jadwal."
+                : gate.error.status === 404
+                  ? "Alamat itu merespons, tetapi tidak menyediakan layanan jadwal."
+                  : "Layanan jadwal tidak merespons di alamat yang dipakai saat ini."}{" "}
+              Halaman ini aktif kembali setelah layanannya tersedia. Menu lain
+              tidak terpengaruh.
+            </p>
+            <p className="muted">
+              Untuk pengelola situs: jalankan layanan Daily Schedule, isi
+              alamatnya di variabel <code>AKUN_DAILY_SCHEDULE_HOST</code>, lalu
+              pasang ulang situs.
+            </p>
+            {CFG.development && <ErrorBox error={gate.error} />}
+          </div>
+        </Panel>
       ) : (
         <Resource resource={gate}>
           {gate.data && (

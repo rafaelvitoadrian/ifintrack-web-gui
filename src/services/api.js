@@ -203,6 +203,14 @@ function extractMessage(payload, status, method, path) {
   if (status === 429)
     return "Terlalu banyak permintaan. Tunggu sebentar sebelum mencoba lagi.";
   if (status === 406) return "Izin akun tidak cukup untuk tindakan ini.";
+  if (method === "DELETE" && status === 404)
+    return "Data tidak ditemukan. Mungkin sudah dihapus; muat ulang daftar.";
+  if (method === "DELETE" && status === 409) {
+    if (path.startsWith("/api/v1/category/"))
+      return "Kategori masih dipakai transaksi. Hapus atau pindahkan transaksinya dulu.";
+    if (path.startsWith("/api/v1/akunkeuangan/"))
+      return "Kantong masih berisi kategori atau transaksi. Hapus transaksinya dulu, lalu kategorinya.";
+  }
   if (status === 409)
     return "Perubahan ditolak. Periksa data duplikat, data yang masih digunakan, atau administrator terakhir.";
   if (status === 400 && path === CFG.paths.changeUserPassword)
@@ -273,7 +281,11 @@ async function request(method, path, opts = {}) {
   const host = opts.host || (Store ? Store.getHost() : CFG.defaultHost);
   const requestToken = Store.getToken();
   const checkPermission = () =>
-    assertRequestPermission(method, path, { host, token: requestToken });
+    assertRequestPermission(method, path, {
+      host,
+      token: requestToken,
+      ownPassword: opts.ownPassword,
+    });
   checkPermission();
   const url = buildUrl(path + buildQuery(opts.query), host);
   const headers = Object.assign({}, targetHeaders(host), opts.headers || {});
@@ -474,6 +486,15 @@ const get = (path, opts) => request("GET", path, opts);
 const post = (path, opts) => request("POST", path, opts);
 const put = (path, opts) => request("PUT", path, opts);
 const del = (path, opts) => request("DELETE", path, opts);
+
+/** DELETE for one record; the server answers `true` once it is archived. */
+async function archive(path, id, opts) {
+  if (!Number.isSafeInteger(Number(id)) || Number(id) < 1)
+    throw new Error("ID data tidak valid.");
+  const result = await del(path(id), { timeout: CFG.writeTimeoutMs, ...opts });
+  if (result.data !== true)
+    throw new Error("Penghapusan belum terkonfirmasi. Muat ulang daftar.");
+}
 
 /* Nilai numerik bisa datang sebagai string dari driver/PO. */
 function num(v) {
@@ -841,6 +862,8 @@ const API = {
       normalizeAccountDto(dtoOf(data)),
     ),
 
+  deleteAkun: (id, opts) => archive(CFG.paths.akunById, id, opts),
+
   createAkun: (values, opts) =>
     post(
       CFG.paths.akunList,
@@ -883,6 +906,8 @@ const API = {
   updateKategori: (payload, opts) =>
     put(CFG.paths.categoryBase, Object.assign({ json: payload }, opts)),
 
+  deleteKategori: (id, opts) => archive(CFG.paths.categoryById, id, opts),
+
   /* --- Transaksi --- */
   listTransaksi: (idAkun, opts) =>
     get(
@@ -923,6 +948,8 @@ const API = {
     post(CFG.paths.transaksiBase, Object.assign({ json: payload }, opts)),
   updateTransaksi: (payload, opts) =>
     put(CFG.paths.transaksiBase, Object.assign({ json: payload }, opts)),
+
+  deleteTransaksi: (id, opts) => archive(CFG.paths.transaksiById, id, opts),
 
   /* Rust returns the pending transaction count. */
   replaySettlement: (opts) =>
@@ -994,6 +1021,19 @@ const API = {
   verifyUserPassword: async (identity, password) => {
     await API.login(Store.getHost(), identity, password, false);
     return true;
+  },
+  /** The signed-in user's own password. Needs no user administration rights. */
+  async changeOwnPassword(currentPassword, password) {
+    const { headers } = await API.whoami();
+    const id = Number(headers.get("x-user-id"));
+    if (!Number.isSafeInteger(id) || id < 1)
+      throw new Error(
+        "Server belum mendukung ganti password sendiri. Hubungi administrator.",
+      );
+    await API.changeUserPassword(id, password, {
+      currentPassword,
+      ownPassword: true,
+    });
   },
   changeUserPassword: (id, password, { currentPassword, ...opts } = {}) =>
     post(CFG.paths.changeUserPassword, {

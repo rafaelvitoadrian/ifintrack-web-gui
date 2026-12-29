@@ -6,9 +6,9 @@ const config = globalThis.window?.__AKUN_RUNTIME__?.ai || {};
 const prefix = config.prefix || "/__akun/ai";
 const publicErrors = {
   AI_CONTEXT_UNAVAILABLE:
-    "Data rekening belum berhasil disiapkan. Muat ulang halaman dan periksa koneksi backend, lalu coba kembali.",
+    "Data kantong belum berhasil disiapkan. Muat ulang halaman dan periksa koneksi backend, lalu coba kembali.",
   AI_CONTEXT_CHANGED:
-    "Daftar rekening berubah. Muat ulang halaman agar konteks chatbot diperbarui, lalu coba kembali.",
+    "Daftar kantong berubah. Muat ulang halaman agar konteks chatbot diperbarui, lalu coba kembali.",
   AI_QUOTA_EXCEEDED:
     "Kuota layanan AI belum mencukupi untuk permintaan ini. Chat dapat dilanjutkan setelah kuota diperbarui.",
   AI_PROVIDER_AUTH:
@@ -19,6 +19,11 @@ const publicErrors = {
     "Konteks chat terlalu panjang. Bersihkan percakapan atau kurangi rincian, lalu coba kembali.",
   AI_RATE_LIMIT:
     "Permintaan AI sedang dibatasi. Silakan coba kembali beberapa saat lagi.",
+  AI_FORBIDDEN:
+    "Profil izin Anda tidak mengizinkan chat AI. Hubungi administrator.",
+  AI_PERMISSION_UNAVAILABLE:
+    "Izin akun belum dapat diperiksa. Coba kembali beberapa saat lagi.",
+  AI_DAILY_LIMIT: "Batas pertanyaan harian sudah tercapai. Coba lagi besok.",
   AI_PROVIDER_UNAVAILABLE:
     "Layanan AI belum dapat merespons saat ini. Silakan coba kembali beberapa saat lagi.",
 };
@@ -54,11 +59,11 @@ export const suggestions = [
   "Buat akun keuangan baru bernama Kas Harian.",
   "Buat kategori pengeluaran Makan untuk rekening Kas Harian.",
   "Catat pengeluaran makan 25000 hari ini di rekening Kas Harian.",
-  "Berapa total pengeluaran saya di semua rekening?",
-  "Rekening mana yang pengeluarannya paling besar?",
+  "Berapa total pengeluaran saya di semua kantong?",
+  "Kantong mana yang pengeluarannya paling besar?",
   "Kategori apa yang paling banyak menghabiskan uang saya?",
   "Bandingkan pengeluaran bulan ini dengan bulan lalu.",
-  "Transaksi terbesar saya apa, dan berasal dari rekening mana?",
+  "Transaksi terbesar saya apa, dan berasal dari kantong mana?",
   "Di mana saya bisa berhemat berdasarkan transaksi saya?",
 ];
 export async function aiStatus(signal) {

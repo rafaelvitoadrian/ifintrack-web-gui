@@ -712,9 +712,9 @@ for (const level of ["View", "Initiate", "Approve"]) {
       grants: { AkunKeuangan: level },
       production: true,
     });
-    await expect(page.locator("#workspace h1")).toHaveText("Akun Keuangan");
+    await expect(page.locator("#workspace h1")).toHaveText("Kantong");
     await expect(
-      page.getByRole("button", { name: "+ Buat akun", exact: true }),
+      page.getByRole("button", { name: "+ Buat kantong", exact: true }),
     ).toHaveCount(level === "View" ? 0 : 1);
     await expect(
       page.getByRole("button", { name: "Edit", exact: true }),
@@ -739,7 +739,7 @@ for (const level of ["View", "Initiate", "Approve"]) {
       ),
     );
     await page.reload();
-    await expect(page.locator("#workspace h1")).toHaveText("Akun Keuangan");
+    await expect(page.locator("#workspace h1")).toHaveText("Kantong");
     expect(
       requests.some((r) => r.path === "/api/v2/user" && r.method === "GET"),
     ).toBe(false);
@@ -798,7 +798,7 @@ test("direct calls through the frontend client cannot bypass View permissions or
   const { requests, runtimeErrors } = await setup(page, {
     grants: { AkunKeuangan: "View", "AI Chatbot": "View" },
   });
-  await expect(page.locator("#workspace h1")).toHaveText("Akun Keuangan");
+  await expect(page.locator("#workspace h1")).toHaveText("Kantong");
   const denied = await page.evaluate(async () => {
     const { API } = await import("/src/services/api.js");
     const { executeToolAction } = await import("/src/services/mcp.js");
@@ -1002,9 +1002,9 @@ test("a changed login token drops old grants while the new authorization request
     page.getByRole("button", { name: "+ Tambah user", exact: true }),
   ).toHaveCount(0);
   release();
-  await expect(page.locator("#workspace h1")).toHaveText("Akun Keuangan");
+  await expect(page.locator("#workspace h1")).toHaveText("Kantong");
   await expect(
-    page.getByRole("button", { name: "+ Buat akun", exact: true }),
+    page.getByRole("button", { name: "+ Buat kantong", exact: true }),
   ).toHaveCount(0);
   expect(runtimeErrors).toEqual([]);
 });
