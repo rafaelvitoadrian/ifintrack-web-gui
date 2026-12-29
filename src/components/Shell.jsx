@@ -4,6 +4,7 @@ import { routes } from "../utils/tabs.js";
 import { AccountPicker } from "./AccountPicker.jsx";
 import { AIChat } from "./AIChat.jsx";
 import { Button, DataTable, Json, KeyValues, useDialogs } from "./ui.jsx";
+import { API } from "../services/api.js";
 import { CFG } from "../services/config.js";
 import { Brand, Icon } from "./Icon.jsx";
 
@@ -39,6 +40,7 @@ export function Shell({ children }) {
     accounts,
     go,
     logout,
+    notify,
     logs,
     clearLogs,
     can,
@@ -102,6 +104,64 @@ export function Shell({ children }) {
       logout(true);
     }
   };
+  const openProfile = () =>
+    dialogs.open({
+      title: "Profil",
+      render: (close) => (
+        <div className="stack">
+          <p>
+            Masuk sebagai <strong>{session.identity}</strong>
+          </p>
+          <div className="actions">
+            <Button
+              onClick={() => {
+                close();
+                changePassword();
+              }}
+            >
+              Ganti password
+            </Button>
+            {canRoute("pengaturan") && (
+              <Button
+                onClick={() => {
+                  close();
+                  navigate("pengaturan");
+                }}
+              >
+                Pengaturan
+              </Button>
+            )}
+          </div>
+        </div>
+      ),
+    });
+  const changePassword = () =>
+    dialogs.form({
+      title: "Ganti password",
+      submitLabel: "Ganti password",
+      fields: [
+        ["current", "Password saat ini", "current-password"],
+        ["next", "Password baru", "new-password", "Minimal 12 karakter."],
+        ["repeat", "Ulangi password baru", "new-password"],
+      ].map(([key, label, autocomplete, help]) => ({
+        name: key,
+        label,
+        autocomplete,
+        help,
+        type: "password",
+        required: true,
+      })),
+      onSubmit: async ({ current, next, repeat }) => {
+        if (Array.from(next).length < 12)
+          throw new Error("Password baru minimal 12 karakter.");
+        if (next !== repeat)
+          throw new Error("Ulangi password baru dengan isian yang sama.");
+        await API.changeOwnPassword(current, next);
+        // The server ends every session of this user.
+        logout();
+        notify("Password diganti. Masuk dengan password baru.");
+      },
+    });
   const tabAccountLabel = (tab) => {
     const selected = accounts.data?.find(
       (row) => Number(row.id) === Number(tab.akunId),
@@ -111,6 +171,9 @@ export function Shell({ children }) {
   };
   const name = session.identity?.split("@")[0] || "Pengguna";
   const last = logs[0];
+  // A refusal (4xx) is an answer; only silence or a failing server is a problem.
+  const unreachable =
+    last && !last.ok && !(last.status >= 400 && last.status < 500);
   const navButton = (key) => (
     <Button
       key={key}
@@ -256,17 +319,9 @@ export function Shell({ children }) {
             <span className="fin-topbar-divider" />
             <Button
               className="fin-profile"
-              onClick={
-                canRoute("pengaturan")
-                  ? () => navigate("pengaturan")
-                  : undefined
-              }
-              disabled={!canRoute("pengaturan")}
-              aria-label={
-                canRoute("pengaturan")
-                  ? `Pengaturan profil ${name}`
-                  : `Profil ${name}`
-              }
+              aria-haspopup="dialog"
+              onClick={openProfile}
+              aria-label={`Profil ${name}`}
             >
               <span className="fin-avatar">
                 {name.slice(0, 2).toUpperCase()}
@@ -288,16 +343,14 @@ export function Shell({ children }) {
             {permissionsReady && accounts.data && <AccountPicker />}
             <div className="fin-context-actions">
               <span className="fin-sync">
-                <span
-                  className={`status-dot ${last && !last.ok ? "failed" : ""}`}
-                />
+                <span className={`status-dot ${unreachable ? "failed" : ""}`} />
                 {accounts.loading
                   ? "Memuat kantong"
                   : last
-                    ? last.ok
-                      ? "Tersinkron"
-                      : "Koneksi bermasalah"
-                    : "Menunggu sinkronisasi"}
+                    ? unreachable
+                      ? "Koneksi bermasalah"
+                      : "Terhubung"
+                    : "Menghubungkan"}
               </span>
               {can("log") && (
                 <Button onClick={() => setLogOpen(!logOpen)}>

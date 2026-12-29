@@ -6,6 +6,7 @@ import { useApp } from "../store/AppProvider.jsx";
 import { useSettled, useTransactionPage } from "../hooks/useAccountData.js";
 import { fmtMoney, fmtDateTime } from "../utils/format.js";
 import { useTransactionEditor } from "../hooks/useTransactionEditor.js";
+import { useDelete } from "../hooks/useDelete.js";
 import {
   Button,
   DataTable,
@@ -71,7 +72,7 @@ export function transactionColumns(categories = [], action) {
   ];
 }
 export default function Transactions() {
-  const { account, tabs, notify, can } = useApp();
+  const { account, tabs, notify, can, refresh } = useApp();
   const dialogs = useDialogs();
   const [query, setQuery] = useState(tabs.active.params?.query || "");
   const [direction, setDirection] = useState("");
@@ -106,6 +107,15 @@ export default function Transactions() {
       setPage(Math.max(pages, 1));
   }, [resource.data, resource.updating, page, pages]);
   const edit = useTransactionEditor(resource);
+  const remove = useDelete(
+    "transaksi",
+    "transaksi",
+    API.deleteTransaksi,
+    () => {
+      resource.reload();
+      refresh();
+    },
+  );
   async function detail(row) {
     let record = row;
     let warning = "";
@@ -131,6 +141,21 @@ export default function Transactions() {
               }}
             >
               Edit
+            </Button>
+            <Button
+              permission="transaksi"
+              access="initiate"
+              variant="danger"
+              onClick={() => {
+                close();
+                remove(
+                  record.id,
+                  record.name,
+                  `${fmtMoney(record.nominal)} pada ${fmtDateTime(record.transactionDate)}. Saldo kantong ikut disesuaikan.`,
+                );
+              }}
+            >
+              Hapus
             </Button>
             {can("integrasi", "initiate") && (
               <Button

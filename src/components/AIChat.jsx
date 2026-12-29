@@ -94,7 +94,7 @@ function LegacyAIChat({ hidden, onMinimize, onClose, onAgent }) {
     publishActivity(activityStep(activityRef.current, key, label, detail));
   const showProgress = (text) =>
     text.startsWith("Menyiapkan rekening")
-      ? recordActivity("context", "Membaca data rekening", text)
+      ? recordActivity("context", "Membaca data kantong", text)
       : recordActivity(
           "provider",
           "Menunggu respons AI",
@@ -318,7 +318,7 @@ function LegacyAIChat({ hidden, onMinimize, onClose, onAgent }) {
         "request",
         "Menyiapkan permintaan",
         image
-          ? "Struk gambar dan rekening tujuan dipilih."
+          ? "Struk gambar dan kantong tujuan dipilih."
           : "Menyiapkan konteks percakapan.",
       ),
     );
@@ -351,7 +351,7 @@ function LegacyAIChat({ hidden, onMinimize, onClose, onAgent }) {
         recordActivity(
           "preview",
           "Memeriksa usulan melalui MCP",
-          "Memvalidasi rekening, isian, dan data terbaru sebelum persetujuan.",
+          "Memvalidasi kantong, isian, dan data terbaru sebelum persetujuan.",
         );
       const metadata = data.stats?.contextOnly
         ? ""
@@ -471,7 +471,7 @@ function LegacyAIChat({ hidden, onMinimize, onClose, onAgent }) {
   return (
     <aside className="ai-drawer" hidden={hidden} aria-label="Tanya AI">
       <header className="panel-head">
-        <h2>Tanya AI · semua rekening</h2>
+        <h2>Tanya AI · semua kantong</h2>
         <div className="actions">
           {onAgent && (
             <Button onClick={onAgent} disabled={busy || hasPending}>

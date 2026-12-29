@@ -227,7 +227,7 @@ async function prepare(context, name, input, expiresAt = Date.now() + TTL) {
       ? null
       : list.find((row) => Number(row.id) === args.accountId);
   if (args.accountId != null && !account)
-    fail("Rekening tidak ditemukan di akun Anda.");
+    fail("Kantong tidak ditemukan di akun Anda.");
   if (name === "update_transaction" && !args.transactionId) {
     const summary = await backend(
       context,
@@ -257,7 +257,7 @@ async function prepare(context, name, input, expiresAt = Date.now() + TTL) {
       fail(
         matches.length
           ? "Ada beberapa transaksi dengan nama ini. Sebutkan tanggal transaksi agar tidak salah mengedit."
-          : "Nama transaksi tidak ditemukan pada rekening ini. Sebutkan nama lama dan tanggal yang tepat.",
+          : "Nama transaksi tidak ditemukan pada kantong ini. Sebutkan nama lama dan tanggal yang tepat.",
       );
     args.transactionId = Number(matches[0].id);
     if (!Number.isSafeInteger(args.transactionId) || args.transactionId <= 0)
@@ -271,7 +271,7 @@ async function prepare(context, name, input, expiresAt = Date.now() + TTL) {
   let entries = [];
   if (account)
     entries.push([
-      "Rekening",
+      "Kantong",
       `${account.name || "Tanpa nama"}${account.accountNumber ? " · " + account.accountNumber : ""}`,
     ]);
   if (name.endsWith("_account")) {
@@ -279,7 +279,7 @@ async function prepare(context, name, input, expiresAt = Date.now() + TTL) {
     if (method === "PUT") {
       const fresh = normalizeAccountDto(record(await backend(context, path + "/" + args.accountId)));
       if (!fresh || Number(fresh.id) !== args.accountId)
-        fail("Akun sudah tidak tersedia.");
+        fail("Kantong sudah tidak tersedia.");
       before = {
         id: fresh.id,
         name: fresh.name,
@@ -299,7 +299,7 @@ async function prepare(context, name, input, expiresAt = Date.now() + TTL) {
       entries.push(["Keterangan", args.description || "(kosong)"]);
     if (method === "POST")
       entries.push(
-        ["Jenis rekening", String(args.accountType)],
+        ["Jenis kantong", String(args.accountType)],
         ["Saldo awal", money(0)],
       );
   } else if (name.endsWith("_category")) {
@@ -307,7 +307,7 @@ async function prepare(context, name, input, expiresAt = Date.now() + TTL) {
     const cats = await categories(context, args.accountId);
     if (method === "PUT") {
       const found = cats.find((row) => Number(row.id) === args.categoryId);
-      if (!found) fail("Kategori tidak ditemukan pada rekening ini.");
+      if (!found) fail("Kategori tidak ditemukan pada kantong ini.");
       before = {
         id: found.id,
         name: found.category_name,
@@ -353,7 +353,7 @@ async function prepare(context, name, input, expiresAt = Date.now() + TTL) {
         Number(fresh.id) !== args.transactionId ||
         Number(fresh.idAkunKeuangan) !== args.accountId
       )
-        fail("Transaksi tidak ditemukan pada rekening ini.");
+        fail("Transaksi tidak ditemukan pada kantong ini.");
       before = {
         id: fresh.id,
         name: fresh.name,
@@ -378,7 +378,7 @@ async function prepare(context, name, input, expiresAt = Date.now() + TTL) {
       category = (await categories(context, args.accountId)).find(
         (row) => Number(row.id) === values.categoryId,
       );
-      if (!category) fail("Kategori tidak ditemukan pada rekening ini.");
+      if (!category) fail("Kategori tidak ditemukan pada kantong ini.");
       if (Number(category.category_type) !== Number(values.type))
         fail("Arah kategori tidak sesuai jenis transaksi.");
     }
@@ -456,7 +456,7 @@ async function prepare(context, name, input, expiresAt = Date.now() + TTL) {
     scope: `${name}:${args.accountId ?? "new"}`,
     scopeLabel: account
       ? `${tools.find((tool) => tool.name === name).title} pada ${account.name}${account.accountNumber ? " · " + account.accountNumber : ""}`
-      : "Buat akun keuangan baru",
+      : "Buat kantong baru",
     path,
     method,
     payload,

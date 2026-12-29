@@ -42,10 +42,13 @@ export const CFG = {
     categoryList: "/api/v1/category/lists",
     categoryDetail: "/api/v1/category/detail",
     categoryBase: "/api/v1/category",
+    categoryById: (id) => `/api/v1/category/${encodeURIComponent(id)}`,
     transaksiList: "/api/v1/transaksikeuangan/lists",
     transaksiReport: "/api/v1/transaksikeuangan/report",
     transaksiDetail: "/api/v1/transaksikeuangan/detail",
     transaksiBase: "/api/v1/transaksikeuangan",
+    transaksiById: (id) =>
+      `/api/v1/transaksikeuangan/${encodeURIComponent(id)}`,
     integrationReplay: "/api/v1/integration",
     userList: "/api/v2/user",
     userById: (id) => `/api/v2/user/${encodeURIComponent(id)}`,

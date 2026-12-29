@@ -1180,9 +1180,6 @@
   html:has(.mobile-dock) {
     scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
   }
-  .terminal .toast {
-    bottom: calc(76px + env(safe-area-inset-bottom));
-  }
   .workspace .page-head {
     flex-direction: row;
     gap: 15px;

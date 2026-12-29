@@ -43,6 +43,18 @@ function aiConfig(env) {
   return ai.buildAiConfig({ envFile: '/nonexistent/ai.env', env: values, log: () => {} });
 }
 
+/** Daily counts for the old chat, kept in Cloudflare's cache: no database is needed, but
+ * each data centre counts for itself. */
+function usageStore(origin) {
+  const cache = globalThis.caches?.default;
+  if (!cache) return undefined;
+  const at = (key) => `${origin}/__akun/ai/usage/${key}`;
+  return {
+    read: async (key) => Number(await (await cache.match(at(key)))?.text()) || 0,
+    write: (key, count) => cache.put(at(key), new Response(String(count), { headers: { 'Cache-Control': 'public, max-age=86400' } })),
+  };
+}
+
 async function aiRequest(request, url, env) {
   const origin = request.headers.get('Origin');
   if (origin && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
@@ -64,6 +76,7 @@ async function aiRequest(request, url, env) {
   let response;
   const ctx = {
     cfg,
+    usage: usageStore(url.origin),
     log: (event, details = {}) => {
       if (event === 'ai.trace') {
         const safe = Object.fromEntries(['traceId', 'event', 'provider', 'model', 'reason', 'status', 'durationMs', 'actions', 'outputChars', 'next', 'attempt', 'retry', 'finishReason'].filter(key => details[key] !== undefined).map(key => [key, details[key]]));

@@ -285,3 +285,36 @@ test('pages carry browser protection and only our own inline scripts may run', a
   assert.equal(file.headers.get('access-control-allow-origin'), null);
   assert.match(file.headers.get('strict-transport-security'), /max-age/);
 });
+
+test('the old chat needs AI permission and stops at the daily limit', async () => {
+  const original = globalThis.fetch;
+  let provider = 0;
+  let level = 3;
+  globalThis.fetch = async (input) => {
+    const url = new URL(input);
+    if (url.host === 'ai.example') { provider++; return Response.json({ choices: [{ message: { content: 'Halo juga' } }] }); }
+    if (url.pathname.endsWith('/fetchAuthorizedPermissionProfiles'))
+      return level ? Response.json([{ userRoles: [{ userRoleFunctions: [{ function: { functionName: 'AI Chatbot' }, accessLevel: { ident: level } }] }] }]) : new Response('', { status: 500 });
+    return Response.json([{ id: 42, name: 'Kas' }]);
+  };
+  const env = { AKUN_API_HOST: 'https://api.example', AKUN_AI_ENABLED: 'true', AKUN_AI_PROVIDER: 'custom', AKUN_AI_CUSTOM_BASE__URL: 'https://ai.example/v1', AKUN_AI_CUSTOM_API__KEY: 'provider-secret', AKUN_AI_CUSTOM_MODEL: 'model', AKUN_AI_DAILY__LIMIT: '2' };
+  const token = (sub, issued) => `h.${Buffer.from(JSON.stringify({ sub, iat: issued })).toString('base64url')}.s`;
+  const ask = async (who) => {
+    const response = await worker(new Request('https://ui.example/__akun/ai/chat', { method: 'POST', body: JSON.stringify({ target: 'https://api.example', token: who, question: 'Halo', prepared: [{ id: 42, transaksi: [], categories: {}, monthly: [], fullStats: { total: 0, income: 0, expense: 0, topCategories: [] } }] }) }), env, () => { throw new Error('assets'); });
+    return [response.status, (await response.json()).code];
+  };
+  try {
+    level = 2; // View only
+    assert.deepEqual(await ask(token('limit@example.test', 1)), [403, 'AI_FORBIDDEN']);
+    level = 0;
+    assert.deepEqual(await ask(token('limit@example.test', 1)), [502, 'AI_PERMISSION_UNAVAILABLE']);
+    assert.equal(provider, 0);
+    level = 3;
+    assert.equal((await ask(token('limit@example.test', 1)))[0], 200);
+    assert.equal((await ask(token('limit@example.test', 2)))[0], 200);
+    // Signing in again does not reset the count; other users have their own.
+    assert.deepEqual(await ask(token('limit@example.test', 3)), [429, 'AI_DAILY_LIMIT']);
+    assert.equal((await ask(token('other@example.test', 1)))[0], 200);
+    assert.equal(provider, 3);
+  } finally { globalThis.fetch = original; }
+});

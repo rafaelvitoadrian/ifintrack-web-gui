@@ -1,7 +1,7 @@
 export const routes = {
   dashboard: "Dashboard",
   report: "Report",
-  akun: "Akun Keuangan",
+  akun: "Kantong",
   kategori: "Kategori",
   transaksi: "Transaksi",
   integrasi: "Integrasi",

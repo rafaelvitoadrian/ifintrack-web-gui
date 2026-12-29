@@ -50,7 +50,10 @@ export function useTransactionEditor(resource) {
           type: "select",
           required: true,
           value: row?.jenis || 1,
-          options: CFG.direction,
+          options: CFG.direction.map(({ value, short }) => ({
+            value,
+            label: short,
+          })),
         },
         {
           name: "category_id",
@@ -61,7 +64,7 @@ export function useTransactionEditor(resource) {
             { value: "", label: "Tanpa kategori" },
             ...categories.map((category) => ({
               value: category.id,
-              label: `${category.category_name} (${Number(category.category_type) === 1 ? "CREDIT" : "DEBIT"})`,
+              label: `${category.category_name} (${Number(category.category_type) === 1 ? "Pemasukan" : "Pengeluaran"})`,
             })),
           ],
         },

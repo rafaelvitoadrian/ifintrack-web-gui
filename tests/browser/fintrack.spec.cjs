@@ -225,7 +225,7 @@ async function noOverflow(page) {
 test("login uses a separate session and validates fields", async ({ page }) => {
   const { errors } = await fixture(page, { login: false });
   await expect(page.getByLabel("Versi API", { exact: true })).toHaveCount(0);
-  await expect(page).toHaveTitle("IFINTRACK · Akun Keuangan");
+  await expect(page).toHaveTitle("IFINTRACK · Keuangan");
   await expect(page.locator(".fin-login .fin-brand")).toContainText(
     "IFINTRACK",
   );
@@ -250,7 +250,7 @@ test("login uses a separate session and validates fields", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill("fixture-password");
   await page.getByRole("button", { name: "Masuk ke IFINTRACK" }).click();
   await expect(
-    page.getByRole("heading", { name: "Pilih rekening untuk mulai" }),
+    page.getByRole("heading", { name: "Pilih kantong untuk mulai" }),
   ).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("akun.token"))).toBe(
     "old-session-must-survive",
@@ -418,17 +418,16 @@ test("an account list with no accounts offers account management", async ({
 }) => {
   const { errors } = await fixture(page, { emptyAccounts: true });
   await expect(
-    page.getByRole("heading", { name: "Pilih rekening untuk mulai" }),
+    page.getByRole("heading", { name: "Buat kantong pertama Anda" }),
   ).toBeVisible();
   await expect(
-    page.getByText("Belum ada akun keuangan. Buat akun dahulu.", {
-      exact: true,
-    }),
+    page.getByText("Kantong menyimpan saldo dan transaksi", { exact: false }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Kelola akun", exact: true }).click();
-  await page.getByRole("button", { name: "+ Buat akun", exact: true }).click();
+  await page
+    .getByRole("button", { name: "+ Buat kantong", exact: true })
+    .click();
   await expect(
-    page.getByRole("dialog", { name: "Buat Akun Keuangan" }),
+    page.getByRole("dialog", { name: "Buat kantong" }),
   ).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -458,7 +457,7 @@ test("all copied routes and independent tabs remain available", async ({
   await page.keyboard.press("Alt+t");
   await expect(page.getByRole("tab")).toHaveCount(2);
   await expect(
-    page.getByRole("heading", { name: "Pilih rekening untuk mulai" }),
+    page.getByRole("heading", { name: "Pilih kantong untuk mulai" }),
   ).toBeVisible();
   const active = page.getByRole("tab", { selected: true });
   await active.focus();
@@ -610,5 +609,74 @@ test("API documentation supports method filter, empty search and expandable deta
   await expect(page.getByText("Tidak ada endpoint yang cocok.")).toBeVisible();
   await page.getByRole("button", { name: "Hapus filter" }).click();
   await expect(page.locator(".endpoint").first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a transaction is deleted only after confirmation", async ({ page }) => {
+  const { errors } = await fixture(page);
+  const deleted = [];
+  await page.route("**/__akun/api/v1/transaksikeuangan/*", (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    deleted.push(new URL(route.request().url()).pathname.split("/").at(-1));
+    return route.fulfill({ json: true });
+  });
+  await page
+    .locator("aside nav")
+    .getByRole("button", { name: "Transaksi", exact: true })
+    .click();
+  const open = async () => {
+    await page
+      .getByRole("button", { name: "Detail", exact: true })
+      .first()
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Hapus", exact: true })
+      .click();
+  };
+  const confirmation = page.getByRole("dialog", { name: "Hapus transaksi" });
+  await open();
+  await confirmation.getByRole("button", { name: "Batal" }).click();
+  expect(deleted).toEqual([]);
+  await open();
+  await confirmation.getByRole("button", { name: "Hapus", exact: true }).click();
+  await expect(page.locator(".toast")).toContainText("dihapus");
+  expect(deleted).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test("users change their own password from the profile and sign in again", async ({
+  page,
+}) => {
+  const { errors } = await fixture(page);
+  const bodies = [];
+  await page.route("**/__akun/api/v1/akunkeuangan/test", (route) =>
+    route.fulfill({ json: "ok", headers: { "X-User-Id": "7" } }),
+  );
+  await page.route("**/__akun/api/v2/user/change-password", (route) => {
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({ json: true });
+  });
+  await page.getByRole("button", { name: /^Profil / }).click();
+  await page.getByRole("button", { name: "Ganti password" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ganti password" });
+  const submit = dialog.getByRole("button", { name: "Ganti password" });
+  await dialog.getByLabel("Password saat ini").fill("password-lama");
+  await dialog.getByLabel("Password baru", { exact: true }).fill("password-baru-1");
+  await dialog.getByLabel("Ulangi password baru").fill("password-baru-2");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toContainText("isian yang sama");
+  expect(bodies).toEqual([]);
+  await dialog.getByLabel("Ulangi password baru").fill("password-baru-1");
+  await submit.click();
+  await expect(page.locator(".toast")).toContainText("Password diganti");
+  await expect(page.locator(".login-card")).toBeVisible();
+  expect(bodies).toEqual([
+    {
+      identUser: 7,
+      newPassword: "password-baru-1",
+      currentPassword: "password-lama",
+    },
+  ]);
   expect(errors).toEqual([]);
 });

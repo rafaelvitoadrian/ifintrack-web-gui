@@ -13,13 +13,13 @@ export function AccountPicker() {
       aria-haspopup="dialog"
       onClick={() =>
         dialogs.open({
-          title: "Pilih akun aktif untuk tab ini",
+          title: "Pilih kantong untuk tab ini",
           render: (close) => <AccountOptions close={close} />,
         })
       }
     >
       <Icon name="akun" size={18} />
-      <strong>{account?.name || "Pilih akun"}</strong>
+      <strong>{account?.name || "Pilih kantong"}</strong>
       <span className="money">{account?.accountNumber || "Belum dipilih"}</span>
       <Icon name="down" size={16} />
     </Button>
@@ -44,12 +44,12 @@ function AccountOptions({ close }) {
       <input
         type="search"
         autoFocus
-        aria-label="Cari rekening"
-        placeholder="Nama, nomor rekening, ID…"
+        aria-label="Cari kantong"
+        placeholder="Nama atau nomor kantong…"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
-      <Button onClick={accounts.reload}>Muat ulang akun</Button>
+      <Button onClick={accounts.reload}>Muat ulang kantong</Button>
       <Resource resource={accounts}>
         {[...groups].map(([name, group]) => (
           <section key={name} className="account-group">
@@ -78,7 +78,7 @@ function AccountOptions({ close }) {
             ))}
           </section>
         ))}
-        {!rows.length && <Empty>Tidak ada rekening yang cocok.</Empty>}
+        {!rows.length && <Empty>Tidak ada kantong yang cocok.</Empty>}
       </Resource>
       <Button
         permission="akun"
@@ -87,7 +87,7 @@ function AccountOptions({ close }) {
           go("akun");
         }}
       >
-        Kelola akun →
+        Kelola kantong
       </Button>
     </div>
   );

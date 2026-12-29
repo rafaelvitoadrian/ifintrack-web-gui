@@ -37,6 +37,10 @@ Seluruh 15 variabel dari `../../etc/ai.env` telah dipindahkan ke Cloudflare Secr
 
 AI aktif, provider custom siap dan API key terpasang. Konfigurasi publik sudah dibandingkan dengan env lokal, termasuk endpoint/model, retry dan batas transaksi; respons publik tidak memuat API key. Chat ujung ke ujung tetap bergantung pada URL backend yang dapat dijangkau Cloudflare.
 
+"Chat lama" hanya melayani pengguna dengan izin **AI Chatbot** tingkat Initiate, paling banyak 200 pertanyaan per hari. Ubah batasnya dengan `AKUN_AI_DAILY__LIMIT` (`0` = tanpa batas). Hitungannya disimpan di cache Cloudflare per lokasi server, jadi angkanya perkiraan; untuk batas biaya yang pasti, atur juga kuota di penyedia AI.
+
+Menu Daily Schedule memerlukan layanan jadwal tersendiri. Isi alamatnya di `AKUN_DAILY_SCHEDULE_HOST`; selama kosong, halamannya menjelaskan bahwa layanan belum terhubung.
+
 Untuk sinkronisasi ulang setelah mengubah env lokal:
 
 ```powershell

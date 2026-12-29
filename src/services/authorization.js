@@ -39,6 +39,13 @@ export function assertRequestPermission(method, rawPath, context) {
     ["/api/v1/user/loginv2", "/api/v1/user/logout"].includes(path)
   )
     return;
+  // The server allows this for the user's own ID; other IDs need UserAccount.
+  if (
+    context?.ownPassword &&
+    verb === "POST" &&
+    path === "/api/v2/user/change-password"
+  )
+    return requirePermissions([], { ...context, path });
   const replay = path === "/api/v1/integration";
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(verb) && !replay) return;
   let menu;

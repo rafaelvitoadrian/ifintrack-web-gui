@@ -9,14 +9,14 @@ const labels = {
   description: "Keterangan",
   externalreference: "Referensi eksternal",
   internalreference: "Referensi internal",
-  accountNumber: "Nomor rekening",
-  accountType: "Jenis rekening",
+  accountNumber: "Nomor kantong",
+  accountType: "Jenis kantong",
   transactionDate: "Tanggal transaksi",
   nominal: "Nominal",
   saldo: "Saldo",
   jenis: "Jenis transaksi",
   category: "Kategori",
-  akunKeuangan: "Rekening",
+  akunKeuangan: "Kantong",
   createdDate: "Tanggal dibuat",
   updatedDate: "Tanggal diperbarui",
   lastUpdateTime: "Terakhir diperbarui",
@@ -114,7 +114,7 @@ export function RecordDetails({ record = {}, hideIds = false }) {
         {amount != null && (
           <div className="record-amount">
             <small>
-              {record.nominal != null ? "Nominal transaksi" : "Saldo rekening"}
+              {record.nominal != null ? "Nominal transaksi" : "Saldo kantong"}
             </small>
             <strong
               className={`money ${Number(record.jenis) === 1 ? "positive" : Number(record.jenis) === 2 ? "negative" : ""}`}

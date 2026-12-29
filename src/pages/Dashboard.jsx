@@ -355,7 +355,7 @@ export default function Dashboard() {
                     </span>
                     <span>
                       <strong>{row.name}</strong>
-                      <small>{row.accountNumber || "Rekening keuangan"}</small>
+                      <small>{row.accountNumber || "Tanpa nomor"}</small>
                     </span>
                     <b className="money">{fmtMoney(row.saldo)}</b>
                   </button>
