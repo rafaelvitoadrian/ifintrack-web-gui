@@ -84,7 +84,12 @@ export function CategoryBars({ rows, tone = "expense" }) {
   if (!rows.length)
     return <Empty>Belum ada transaksi dalam periode ini.</Empty>;
   return (
-    <div className="category-bars">
+    <div
+      className="category-bars"
+      role="region"
+      aria-label={tone === "income" ? "Kategori pemasukan" : "Kategori pengeluaran"}
+      tabIndex={0}
+    >
       {rows.map((row) => (
         <div className="category-bar" key={row.id ?? row.name}>
           <div>

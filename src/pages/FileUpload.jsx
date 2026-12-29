@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Icon } from "../components/Icon.jsx";
 import { API } from "../services/api.js";
 import { CFG } from "../services/config.js";
 import { useApp } from "../store/AppProvider.jsx";
@@ -57,16 +58,19 @@ export default function FileUpload() {
     <>
       <PageHeader
         title="Upload File"
-        subtitle="Kirim dokumen ke folder input service."
+        subtitle="Pilih dokumen dan tentukan folder tujuan."
       />
-      <Panel title="Form upload">
+      <Panel title="Unggah dokumen">
         <form onSubmit={upload} className="panel-body stack">
-          <Notice tone="warn">{CFG.notes.fileUploadAuth}</Notice>
+          {!can("fileupload", "initiate") && (
+            <Notice>Akun ini hanya dapat melihat formulir unggahan.</Notice>
+          )}
           <fieldset
             disabled={busy || !can("fileupload", "initiate")}
             className="form-grid"
           >
             <Field
+              className="upload-file"
               label="File"
               error={
                 error?.message === "Pilih file terlebih dahulu."
@@ -76,9 +80,21 @@ export default function FileUpload() {
             >
               <input
                 type="file"
-                onChange={(event) => setFile(event.target.files?.[0] || null)}
+                onChange={(event) => {
+                  setFile(event.target.files?.[0] || null);
+                  setResult(null);
+                  setError(null);
+                }}
               />
             </Field>
+            <div className="file-state">
+              <Icon name="fileupload" size={27} />
+              <span>
+                {file
+                  ? `${file.name} · ${(file.size / 1024).toLocaleString("id-ID", { maximumFractionDigits: 1 })} KB`
+                  : "Pilih berkas dari perangkat atau seret ke kolom file."}
+              </span>
+            </div>
             <Field label="Participant">
               <input
                 value={participant}
@@ -109,7 +125,7 @@ export default function FileUpload() {
             variant="primary"
             disabled={busy}
           >
-            {busy ? "Mengupload…" : "Upload"}
+            {busy ? "Mengunggah…" : "Upload"}
           </Button>
         </form>
       </Panel>
@@ -132,8 +148,10 @@ export default function FileUpload() {
           </div>
         </Panel>
       )}
-      <Panel title="Detail request">
+      <details className="technical">
+        <summary>Detail teknis unggahan</summary>
         <div className="panel-body">
+          <Notice>{CFG.notes.fileUploadAuth}</Notice>
           <KeyValues
             entries={[
               ["Method", "POST"],
@@ -146,7 +164,7 @@ export default function FileUpload() {
             ]}
           />
         </div>
-      </Panel>
+      </details>
     </>
   );
 }

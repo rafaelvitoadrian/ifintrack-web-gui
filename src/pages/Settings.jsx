@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Icon } from "../components/Icon.jsx";
 import { API } from "../services/api.js";
 import { CFG } from "../services/config.js";
 import { useApp } from "../store/AppProvider.jsx";
@@ -9,7 +10,6 @@ import {
   CopyButton,
   Details,
   ErrorBox,
-  Field,
   Form,
   Json,
   KeyValues,
@@ -22,11 +22,13 @@ export default function Settings() {
   const { session, updateSession, logout, reset, notify, refresh } = useApp();
   const dialogs = useDialogs();
   const [busy, setBusy] = useState("");
+  const [checkType, setCheckType] = useState("");
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const info = tokenInfo(session);
   async function check(kind) {
     if (busy) return;
+    setCheckType(kind);
     setBusy(kind);
     setError(null);
     setResult(null);
@@ -59,18 +61,37 @@ export default function Settings() {
       setBusy("");
     }
   }
+  const feedback = (
+    <>
+      {busy && (
+        <p role="status">
+          {checkType === "verify" ? "Memeriksa sesi…" : "Memeriksa koneksi…"}
+        </p>
+      )}
+      {error && <ErrorBox error={error} />}
+      {result && (
+        <>
+          <p role="status" className="positive">
+            {result.message ||
+              `API siap · HTTP ${result.status} · ${result.ms} ms`}
+          </p>
+          <Json value={result} />
+        </>
+      )}
+    </>
+  );
   return (
     <>
       <PageHeader
         title="Pengaturan"
-        subtitle="Koneksi, sesi, dan preferensi workspace."
+        subtitle="Atur tampilan, periksa koneksi, dan kelola sesi masuk."
       />
       <div className="two-columns">
         <Panel title="Host API">
           <div className="panel-body stack">
             <Notice>
               {API.isProxyMode()
-                ? "Proxy aktif. Request diteruskan melalui server UI."
+                ? "Koneksi ke API diteruskan melalui server IFINTRACK."
                 : "Mode direct memerlukan CORS dari backend."}
             </Notice>
             <Form
@@ -79,7 +100,7 @@ export default function Settings() {
               fields={[
                 {
                   name: "host",
-                  label: "Base URL service",
+                  label: "Alamat server API",
                   value: session.host,
                   required: true,
                 },
@@ -104,30 +125,40 @@ export default function Settings() {
             />
             <div className="actions">
               <Button disabled={!!busy} onClick={() => check("ping")}>
-                Test koneksi
+                Uji koneksi
               </Button>
               <Button disabled={!!busy} onClick={() => check("health")}>
                 Status API
               </Button>
             </div>
-            {busy && <p role="status">Memeriksa koneksi…</p>}
-            {error && <ErrorBox error={error} />}
-            {result && <Json value={result} />}
+            {checkType !== "verify" && feedback}
           </div>
         </Panel>
         <Panel title="Preferensi">
           <div className="panel-body stack">
-            <Field label="Tema">
-              <select
-                value={session.theme}
-                onChange={(event) =>
-                  updateSession({ theme: event.target.value })
-                }
-              >
-                <option value="dark">Gelap</option>
-                <option value="light">Terang</option>
-              </select>
-            </Field>
+            <div role="group" aria-label="Tema" className="theme-options">
+              {["light", "dark"].map((theme) => (
+                <Button
+                  key={theme}
+                  aria-pressed={session.theme === theme}
+                  onClick={() => updateSession({ theme })}
+                >
+                  <span className={`theme-preview ${theme}`} aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span>
+                    <Icon name={theme === "dark" ? "moon" : "sun"} size={17} />
+                    {theme === "dark" ? "Gelap" : "Terang"}
+                  </span>
+                </Button>
+              ))}
+            </div>
+            <p className="muted">
+              Tema tersimpan di browser ini. Membersihkan data UI akan menghapus
+              preferensi dan mengakhiri sesi.
+            </p>
             <Button
               variant="danger"
               onClick={async () => {
@@ -159,6 +190,7 @@ export default function Settings() {
               ["TTL", `${CFG.tokenTtlMinutes} menit`],
             ]}
           />
+          {checkType === "verify" && feedback}
           {info?.payload && <Details value={info.payload} />}
           <div className="actions">
             <CopyButton value={session.token}>Salin token</CopyButton>

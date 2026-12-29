@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useApp } from "../store/AppProvider.jsx";
+import { Icon } from "./Icon.jsx";
 import { fmtMoney } from "../utils/format.js";
 import { CFG } from "../services/config.js";
 import { Button, Empty, Resource, useDialogs } from "./ui.jsx";
@@ -17,10 +18,10 @@ export function AccountPicker() {
         })
       }
     >
-      <span className="muted">REKENING</span>
+      <Icon name="akun" size={18} />
       <strong>{account?.name || "Pilih akun"}</strong>
       <span className="money">{account?.accountNumber || "Belum dipilih"}</span>
-      <span>⌄</span>
+      <Icon name="down" size={16} />
     </Button>
   );
 }

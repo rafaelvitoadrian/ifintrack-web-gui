@@ -65,27 +65,18 @@ export default function Integration() {
         </Button>
       </PageHeader>
       <Notice tone="warn">{CFG.notes.integrationReplay}</Notice>
-      <Panel title="Detail operasi">
-        <div className="panel-body">
-          <KeyValues
-            entries={[
-              ["Method", "GET"],
-              ["URL", CFG.paths.integrationReplay],
-              ["Cakupan", "Seluruh transaksi pending"],
-              ["Autentikasi", "JWT wajib"],
-              ["Proses", "Hitung transaksi tertunda"],
-            ]}
-          />
-        </div>
-      </Panel>
+
       {error && <ErrorBox error={error} />}
-      <Panel title="Hasil terakhir">
+      <Panel title="Hasil terakhir" className="settlement-result">
         <div className="panel-body">
           {lastReplay ? (
             <>
+              <strong className="settlement-total">
+                {lastReplay.data?.size ?? "—"}
+              </strong>
+              <p>Transaksi tertunda</p>
               <KeyValues
                 entries={[
-                  ["Transaksi tertunda", lastReplay.data?.size ?? "?"],
                   ["Waktu", fmtDateTime(lastReplay.at)],
                   ["Host", lastReplay.host],
                 ]}
@@ -97,6 +88,20 @@ export default function Integration() {
           )}
         </div>
       </Panel>
+      <details className="technical">
+        <summary>Detail operasi</summary>
+        <div className="panel-body">
+          <KeyValues
+            entries={[
+              ["Method", "GET"],
+              ["URL", CFG.paths.integrationReplay],
+              ["Cakupan", "Seluruh transaksi pending"],
+              ["Autentikasi", "JWT wajib"],
+              ["Proses", "Hitung transaksi tertunda"],
+            ]}
+          />
+        </div>
+      </details>
     </>
   );
 }

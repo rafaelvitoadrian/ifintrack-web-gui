@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import { fmtMoney } from "../utils/format.js";
 import { CFG } from "../services/config.js";
+import { Icon } from "./Icon.jsx";
 import { DateInput } from "./DateInput.jsx";
 import { useApp } from "../store/AppProvider.jsx";
 
@@ -46,14 +47,19 @@ export function Panel({ title, actions, children, className = "" }) {
   );
 }
 export function PageHeader({ title, subtitle, children }) {
+  const { tabs } = useApp();
   return (
     <header className="page-head">
-      <div>
-        <div className="eyebrow">IFINTRACK / WORKSPACE</div>
-        <h1>{title}</h1>
-        {subtitle && <p>{subtitle}</p>}
+      <div className="page-identity">
+        <span className="page-symbol">
+          <Icon name={tabs.active.route} size={26} />
+        </span>
+        <div>
+          <h1>{title}</h1>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
       </div>
-      <div className="actions">{children}</div>
+      {children && <div className="actions">{children}</div>}
     </header>
   );
 }
@@ -81,7 +87,8 @@ export function ErrorBox({ error, retry }) {
 export function Resource({ resource, children }) {
   if (resource.loading)
     return (
-      <div role="status" className="empty">
+      <div role="status" className="empty loading-data">
+        <Icon name="refresh" size={18} />
         Memuat data…
       </div>
     );
@@ -90,7 +97,12 @@ export function Resource({ resource, children }) {
   return children;
 }
 export function Empty({ children = "Belum ada data." }) {
-  return <div className="empty">{children}</div>;
+  return (
+    <div className="empty">
+      <Icon name="search" size={22} />
+      {children}
+    </div>
+  );
 }
 export function Money({ value, direction, signed = false }) {
   const income = direction === 1 || (direction == null && Number(value) >= 0);
@@ -305,6 +317,12 @@ export function DataTable({
                 .map((column) => (
                   <td
                     key={column.key}
+                    data-field={column.key}
+                    data-label={
+                      typeof column.label === "string"
+                        ? column.label
+                        : undefined
+                    }
                     className={[
                       column.numeric ? "numeric" : "",
                       column.className,
@@ -441,7 +459,7 @@ function Dialog({ title, onClose, children }) {
       <header className="panel-head">
         <h2 id={titleId}>{title}</h2>
         <Button disabled={busy} aria-label="Tutup dialog" onClick={onClose}>
-          ×
+          <Icon name="close" size={18} />
         </Button>
       </header>
       <div className="dialog-body">

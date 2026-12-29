@@ -175,7 +175,11 @@ export default function Dashboard() {
                 <div className="fin-panel-subtitle">
                   {account.name} · {days} hari
                 </div>
-                <ExpenseDonut rows={model.categories} total={model.expense} />
+                <ExpenseDonut
+                  key={`${days}:${end}`}
+                  rows={model.categories}
+                  total={model.expense}
+                />
               </Panel>
             </div>
             <div className="fin-bottom-grid">

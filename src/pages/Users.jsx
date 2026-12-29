@@ -132,7 +132,7 @@ export default function Users() {
     <div className="management-page">
       <PageHeader
         title="Manajemen User"
-        subtitle="Identitas login, permission profile, dan role pengguna."
+        subtitle="Kelola identitas, profil akses, dan peran pengguna."
       >
         <Button
           permission="users"
@@ -146,7 +146,11 @@ export default function Users() {
           Muat ulang
         </Button>
       </PageHeader>
-      <Notice tone="warn">{CFG.notes.userAdminWarning}</Notice>
+      {!can("users", "approve") && (
+        <Notice>
+          Untuk mengubah pengguna, diperlukan izin UserAccount Approve.
+        </Notice>
+      )}
       <Panel title="Daftar pengguna" className="management-list users-list">
         <div className="toolbar management-toolbar management-search-toolbar">
           <Field label="Cari berdasarkan" className="management-search-by">
@@ -193,6 +197,11 @@ export default function Users() {
         )}
         <Resource resource={resource}>
           <DataTable
+            empty={
+              search
+                ? "Pengguna tidak ditemukan. Coba ubah pencarian."
+                : "Belum ada pengguna."
+            }
             rows={rows}
             rowKey={(row) => row.id || row.email || row.username}
             columns={[

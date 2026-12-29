@@ -6,6 +6,7 @@ import React, {
   useState,
 } from "react";
 import { Button, Field, Notice } from "./ui.jsx";
+import { Icon } from "./Icon.jsx";
 import { suggestions } from "../services/ai.js";
 
 function ComposerIcon({ name }) {
@@ -452,5 +453,35 @@ export function ChatComposer({
         </>
       )}
     </form>
+  );
+}
+
+export function ChatStarters({ setQuestion, inputRef }) {
+  return (
+    <section className="chat-starters">
+      <Icon name="ai" size={30} />
+      <h3>Apa yang ingin kamu cek?</h3>
+      <p>Pilih pertanyaan, lalu sesuaikan sebelum mengirim.</p>
+      {[
+        ["report", "Bandingkan pengeluaran bulan ini dan bulan lalu."],
+        [
+          "kategori",
+          "Kategori apa yang paling banyak menghabiskan uang bulan ini?",
+        ],
+        ["transaksi", "Tampilkan lima transaksi terakhir saya."],
+      ].map(([icon, text]) => (
+        <Button
+          key={text}
+          onClick={() => {
+            setQuestion(text);
+            inputRef.current?.focus();
+          }}
+        >
+          <Icon name={icon} size={18} />
+          <span>{text}</span>
+          <Icon name="arrow" size={16} />
+        </Button>
+      ))}
+    </section>
   );
 }

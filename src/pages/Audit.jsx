@@ -40,6 +40,7 @@ const emptyFilter = () => ({
   limit: 100,
 });
 export default function Audit() {
+  const [showFilters, setShowFilters] = useState(true);
   const { tabs, session } = useApp();
   const rust = session.host === productionApi;
   const dialogs = useDialogs();
@@ -253,10 +254,28 @@ export default function Audit() {
     <div className="operations-page audit-workspace">
       <PageHeader
         title="Audit Trail"
-        subtitle="Event dan entries aktivitas sistem."
+        subtitle="Telusuri aktivitas sistem berdasarkan waktu, pengguna, atau ID."
       />
-      <Panel title="Pencarian audit" className="ops-query-panel">
-        <form className="ops-query" onSubmit={search}>
+      <Panel
+        title="Pencarian audit"
+        className="ops-query-panel"
+        actions={
+          <Button
+            className="filter-toggle"
+            aria-expanded={showFilters}
+            aria-controls="search-filters"
+            onClick={() => setShowFilters(!showFilters)}
+          >
+            {showFilters ? "Sembunyikan filter" : "Tampilkan filter"}
+          </Button>
+        }
+      >
+        <form
+          id="search-filters"
+          hidden={!showFilters}
+          className="ops-query"
+          onSubmit={search}
+        >
           {!entriesOnly && (
             <div className="ops-audit-filters">
               <Field label="From">

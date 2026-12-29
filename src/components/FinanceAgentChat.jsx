@@ -3,7 +3,7 @@ import { Chat, useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useApp } from "../store/AppProvider.jsx";
 import { Button, Notice, ErrorBox } from "./ui.jsx";
-import { ChatComposer } from "./ChatComposer.jsx";
+import { ChatComposer, ChatStarters } from "./ChatComposer.jsx";
 import { RichText } from "./RichText.jsx";
 import { FinanceProposal } from "./FinanceProposal.jsx";
 import {
@@ -313,6 +313,9 @@ function AgentThread({ thread, session, hidden, setBusy, onNew, onHistory }) {
             ? "Periksa usulan sebelum menyetujui perubahan. Lampiran JPG, PNG atau PDF teks hingga 5 MB diproses AI. Teks lampiran disimpan hingga 7 hari."
             : "Mode baca saja. Asisten dapat merangkum data rekening Anda."}
         </Notice>
+        {!messages.length && !question && !busy && (
+          <ChatStarters inputRef={inputRef} setQuestion={setQuestion} />
+        )}
         <div role="log" aria-live="polite" aria-relevant="additions text">
           {messages.map((message) => (
             <article

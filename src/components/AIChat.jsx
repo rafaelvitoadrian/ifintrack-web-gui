@@ -19,7 +19,7 @@ import {
   KeyValues,
 } from "./ui.jsx";
 import { RichText } from "./RichText.jsx";
-import { ChatComposer } from "./ChatComposer.jsx";
+import { ChatComposer, ChatStarters } from "./ChatComposer.jsx";
 const FinanceAgentChat = React.lazy(() =>
   import("./FinanceAgentChat.jsx").then((module) => ({
     default: module.FinanceAgentChat,
@@ -498,9 +498,12 @@ function LegacyAIChat({ hidden, onMinimize, onClose, onAgent }) {
             </Notice>
           ) : (
             <>
+              {!messages.length && !question && (
+                <ChatStarters inputRef={input} setQuestion={setQuestion} />
+              )}
               <p className="muted">
-                Asisten akun keuangan melalui MCP. Buat dan edit rekening,
-                kategori, serta transaksi dengan persetujuan Anda.
+                Periksa usulan perubahan kantong, kategori, dan transaksi
+                sebelum menyetujuinya.
               </p>
               {active?.fallbackReady && (
                 <Notice>Provider cadangan siap.</Notice>

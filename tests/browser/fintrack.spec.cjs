@@ -520,3 +520,95 @@ test("dashboard lets users inspect daily values and record without leaving the o
   expect(writes).toHaveLength(0);
   expect(errors).toEqual([]);
 });
+
+test("workspace filters update balances and report sections without changing accounts", async ({
+  page,
+}) => {
+  const { errors } = await fixture(page);
+  const category = page
+    .locator(".fin-donut-legend")
+    .getByRole("button", { name: /Belanja/ });
+  await category.focus();
+  await page.keyboard.press("Enter");
+  await expect(category).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".fin-donut-center")).toContainText("1.920.000");
+  await category.click();
+  await expect(page.locator(".fin-donut-center")).toContainText("3.655.000");
+  await nav(page, "Transaksi").click();
+  const rows = page.locator(".entry-list tbody tr");
+  await expect(rows).toHaveCount(29);
+  await page.getByLabel("Filter jenis").selectOption("2");
+  await expect(rows).toHaveCount(28);
+  await expect(page.locator(".ledger-summary")).not.toContainText("12.450.000");
+  await page.getByLabel("Urutan transaksi").selectOption("oldest");
+  await expect(rows.first()).toContainText("INT-218");
+  await page.getByRole("button", { name: "Hapus filter" }).click();
+  await expect(page.locator(".ledger-summary")).toContainText("8.795.000");
+  await nav(page, "Laporan & Analitik").click();
+  const month = page.getByRole("button", { name: "Bulan ini", exact: true });
+  await month.click();
+  await expect(month).toHaveAttribute("aria-pressed", "true");
+  await page
+    .getByRole("group", { name: "Rincian laporan" })
+    .getByRole("button", { name: "Transaksi" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Transaksi pengeluaran" }),
+  ).toBeVisible();
+  await expect(page.getByText("Gaji Oktober")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("mobile shortcuts keep transaction actions reachable and AI prompts editable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const { errors, writes } = await fixture(page);
+  await page.route("**/__akun/ai/config", (route) =>
+    route.fulfill({ json: { enabled: true, active: { ready: true } } }),
+  );
+  const dock = page.getByRole("navigation", { name: "Akses cepat" });
+  await dock.getByRole("button", { name: "Transaksi" }).click();
+  const row = page.locator(".entry-list tbody tr").first();
+  await expect(row).toContainText("320.000");
+  for (const item of [
+    row.locator(".money"),
+    row.getByRole("button", { name: "Detail" }),
+    row.getByRole("button", { name: "Edit" }),
+  ]) {
+    await expect(item).toBeVisible();
+    const bounds = await item.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  }
+  await noOverflow(page);
+  await dock.getByRole("button", { name: "Kantong" }).click();
+  await expect(page.locator(".wallet-total")).toContainText("19.310.000");
+  await page.getByRole("button", { name: "Buka asisten AI" }).click();
+  await page.locator(".chat-starters button").first().click();
+  await expect(page.locator(".ai-drawer textarea")).toHaveValue(
+    /Bandingkan pengeluaran/,
+  );
+  await expect(page.locator(".ai-drawer textarea")).toBeFocused();
+  expect(writes).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("API documentation supports method filter, empty search and expandable details", async ({
+  page,
+}) => {
+  const { errors } = await fixture(page);
+  await nav(page, "Dokumentasi API").click();
+  await page.getByLabel("Metode HTTP").selectOption("GET");
+  await expect(
+    page.locator(".endpoint [data-method]:not([data-method='GET'])"),
+  ).toHaveCount(0);
+  const first = page.locator(".endpoint").first();
+  await first.locator("summary").first().click();
+  await expect(first.locator(".endpoint-detail")).toBeVisible();
+  await page.getByLabel("Cari endpoint").fill("no-such-endpoint-here");
+  await expect(page.getByText("Tidak ada endpoint yang cocok.")).toBeVisible();
+  await page.getByRole("button", { name: "Hapus filter" }).click();
+  await expect(page.locator(".endpoint").first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

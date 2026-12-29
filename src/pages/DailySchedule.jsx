@@ -51,7 +51,7 @@ export default function DailySchedule() {
     <div className="operations-page schedule-workspace">
       <PageHeader
         title="Daily Schedule"
-        subtitle="Jadwal operasional · service terpisah"
+        subtitle="Pantau jadwal, status, dan ketergantungan antarproses."
       >
         <Button
           aria-expanded={connectionOpen || !!gate.error}
@@ -107,6 +107,7 @@ export default function DailySchedule() {
   );
 }
 function ScheduleWorkspace({ ping }) {
+  const [showFilters, setShowFilters] = useState(true);
   const { notify, can } = useApp();
   const dialogs = useDialogs();
   const metadata = useResource(async (signal) => {
@@ -534,12 +535,22 @@ function ScheduleWorkspace({ ping }) {
         title="Filter jadwal"
         className="ops-query-panel"
         actions={
-          <span className="positive">
-            Siap · HTTP {ping.status} · {ping.ms} ms
-          </span>
+          <>
+            <span className="positive">Terhubung · {ping.ms} ms</span>
+            <Button
+              className="filter-toggle"
+              aria-expanded={showFilters}
+              aria-controls="search-filters"
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              {showFilters ? "Sembunyikan filter" : "Tampilkan filter"}
+            </Button>
+          </>
         }
       >
         <form
+          id="search-filters"
+          hidden={!showFilters}
           className="ops-query"
           onSubmit={(event) => {
             event.preventDefault();

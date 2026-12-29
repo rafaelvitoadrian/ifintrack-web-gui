@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { dateKey } from "../utils/overview.js";
 import { useApp } from "../store/AppProvider.jsx";
 import { useAccountData } from "../hooks/useAccountData.js";
 import {
@@ -23,6 +24,7 @@ import { DateInput } from "../components/DateInput.jsx";
 export default function Report() {
   const { account } = useApp();
   const resource = useAccountData();
+  const [section, setSection] = useState("Kategori");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [order, setOrder] = useState("newest");
@@ -68,12 +70,44 @@ export default function Report() {
   return (
     <>
       <PageHeader
-        title="Report"
+        title="Laporan & Analitik"
         subtitle={`${account.name} · ${account.accountNumber}`}
       >
         <Button onClick={resource.reload}>Muat ulang</Button>
       </PageHeader>
-      <Panel title="Periode laporan">
+      <Panel
+        title="Periode laporan"
+        className="period-panel"
+        actions={
+          <div className="view-options" role="group" aria-label="Periode cepat">
+            {[0, -1].map((offset) => {
+              const now = new Date();
+              const first = new Date(
+                now.getFullYear(),
+                now.getMonth() + offset,
+                1,
+              );
+              const last = new Date(
+                now.getFullYear(),
+                now.getMonth() + offset + 1,
+                0,
+              );
+              return (
+                <Button
+                  key={offset}
+                  aria-pressed={from === dateKey(first) && to === dateKey(last)}
+                  onClick={() => {
+                    setFrom(dateKey(first));
+                    setTo(dateKey(last));
+                  }}
+                >
+                  {offset === 0 ? "Bulan ini" : "Bulan lalu"}
+                </Button>
+              );
+            })}
+          </div>
+        }
+      >
         <div className="toolbar">
           <Field label="Dari tanggal">
             <DateInput
@@ -91,15 +125,17 @@ export default function Report() {
               onChange={(event) => setTo(event.target.value)}
             />
           </Field>
-          <Field label="Urutan transaksi">
-            <select
-              value={order}
-              onChange={(event) => setOrder(event.target.value)}
-            >
-              <option value="newest">Terbaru dahulu</option>
-              <option value="oldest">Terlama dahulu</option>
-            </select>
-          </Field>
+          {section === "Transaksi" && (
+            <Field label="Urutan transaksi">
+              <select
+                value={order}
+                onChange={(event) => setOrder(event.target.value)}
+              >
+                <option value="newest">Terbaru dahulu</option>
+                <option value="oldest">Terlama dahulu</option>
+              </select>
+            </Field>
+          )}
           <Button
             onClick={() => {
               setFrom("");
@@ -119,11 +155,11 @@ export default function Report() {
           </div>
         ) : (
           <>
-            <p className="muted">{periodText(from, to, model)}</p>
+            <p className="period-description">{periodText(from, to, model)}</p>
             {categoryError && (
               <Notice tone="warn">
-                Daftar kategori gagal dimuat. Kategori dari transaksi dan
-                fallback jenis dipakai.
+                Daftar kategori gagal dimuat. Kategori dari transaksi dan jenis
+                transaksi digunakan sebagai acuan.
               </Notice>
             )}
             {model.categoryTypeMismatches > 0 && (
@@ -147,13 +183,13 @@ export default function Report() {
                   label: "Pemasukan",
                   value: "+" + fmtMoney(model.income),
                   tone: "positive",
-                  note: "CREDIT berdasarkan kategori",
+                  note: "Kategori pemasukan",
                 },
                 {
                   label: "Pengeluaran",
                   value: "−" + fmtMoney(model.expense),
                   tone: "negative",
-                  note: "DEBIT berdasarkan kategori",
+                  note: "Kategori pengeluaran",
                 },
                 {
                   label: "Selisih",
@@ -161,105 +197,144 @@ export default function Report() {
                   note: `${rows.length} transaksi`,
                 },
                 {
-                  label: "Rata-rata keluar / bulan",
+                  label: "Pengeluaran per bulan",
                   value: fmtMoney(model.avgMonthlyExpense),
-                  note: "Rentang bulan inklusif",
+                  note: "Termasuk bulan awal dan akhir",
                 },
               ]}
             />
-            <div className="two-columns">
-              {[
-                ["income", "CREDIT / Pemasukan", model.incomeCategoryRows],
-                ["expense", "DEBIT / Pengeluaran", model.expenseCategoryRows],
-              ].map(([kind, title, data]) => (
-                <Panel key={kind} title={title}>
-                  <CategoryBars rows={data} tone={kind} />
-                  <DataTable
-                    rows={data}
-                    rowKey={(row) => row.id ?? row.name}
-                    columns={categoryColumns}
-                  />
-                </Panel>
+            <div
+              className="section-switch"
+              role="group"
+              aria-label="Rincian laporan"
+            >
+              {["Kategori", "Arus kas bulanan", "Transaksi"].map((name) => (
+                <Button
+                  key={name}
+                  aria-pressed={section === name}
+                  onClick={() => setSection(name)}
+                >
+                  {name}
+                </Button>
               ))}
             </div>
-            <Panel title="Arus kas bulanan">
-              <TrendChart rows={model.months.slice(-12)} />
-              <DataTable
-                rows={model.months.slice(-12).reverse()}
-                columns={[
-                  { key: "month", label: "Bulan" },
-                  {
-                    key: "income",
-                    label: "Pemasukan",
-                    numeric: true,
-                    render: (row) => <Money value={row.income} direction={1} />,
-                  },
-                  {
-                    key: "expense",
-                    label: "Pengeluaran",
-                    numeric: true,
-                    render: (row) => (
-                      <Money value={row.expense} direction={2} />
-                    ),
-                  },
-                  {
-                    key: "net",
-                    label: "Selisih",
-                    numeric: true,
-                    render: (row) => (
-                      <Money value={row.income - row.expense} signed />
-                    ),
-                  },
-                  { key: "count", label: "Trx", numeric: true },
-                ]}
-              />
-            </Panel>
-            {[1, 2].map((type) => (
+            {section === "Kategori" && (
+              <div className="two-columns">
+                {[
+                  [
+                    "income",
+                    "Pemasukan per kategori",
+                    model.incomeCategoryRows,
+                  ],
+                  [
+                    "expense",
+                    "Pengeluaran per kategori",
+                    model.expenseCategoryRows,
+                  ],
+                ].map(([kind, title, data]) => (
+                  <Panel key={kind} title={title}>
+                    <CategoryBars rows={data} tone={kind} />
+                    {!!data.length && (
+                      <details className="report-data">
+                        <summary>
+                          Lihat tabel{" "}
+                          {kind === "income" ? "pemasukan" : "pengeluaran"}
+                        </summary>
+                        <DataTable
+                          rows={data}
+                          rowKey={(row) => row.id ?? row.name}
+                          columns={categoryColumns}
+                        />
+                      </details>
+                    )}
+                  </Panel>
+                ))}
+              </div>
+            )}
+            {section === "Arus kas bulanan" && (
               <Panel
-                key={type}
-                title={
-                  type === 1
-                    ? "Transaksi CREDIT · Pemasukan"
-                    : "Transaksi DEBIT · Pengeluaran"
-                }
+                title="Arus kas bulanan"
+                actions={model.months.length > 12 ? "12 bulan terakhir" : null}
               >
+                <TrendChart rows={model.months.slice(-12)} />
                 <DataTable
-                  rows={rows.filter(
-                    (row) => effectiveCategoryType(row, byId) === type,
-                  )}
+                  rows={model.months.slice(-12).reverse()}
                   columns={[
+                    { key: "month", label: "Bulan" },
                     {
-                      key: "transactionDate",
-                      label: "Tanggal",
-                      render: (row) => fmtDateTime(row.transactionDate),
-                    },
-                    {
-                      key: "name",
-                      label: "Keterangan",
-                      render: (row) => (
-                        <>
-                          {row.name}
-                          <small className="subtext">
-                            {byId.get(Number(row.category?.id))
-                              ?.category_name ||
-                              row.category?.category_name ||
-                              "Tanpa kategori"}
-                          </small>
-                        </>
-                      ),
-                    },
-                    {
-                      key: "nominal",
-                      label: "Nominal",
+                      key: "income",
+                      label: "Pemasukan",
                       numeric: true,
                       render: (row) => (
-                        <Money value={row.nominal} direction={type} />
+                        <Money value={row.income} direction={1} />
                       ),
                     },
+                    {
+                      key: "expense",
+                      label: "Pengeluaran",
+                      numeric: true,
+                      render: (row) => (
+                        <Money value={row.expense} direction={2} />
+                      ),
+                    },
+                    {
+                      key: "net",
+                      label: "Selisih",
+                      numeric: true,
+                      render: (row) => (
+                        <Money value={row.income - row.expense} signed />
+                      ),
+                    },
+                    { key: "count", label: "Trx", numeric: true },
                   ]}
                 />
               </Panel>
-            ))}
+            )}
+            {section === "Transaksi" &&
+              [1, 2].map((type) => (
+                <Panel
+                  key={type}
+                  title={
+                    type === 1 ? "Transaksi pemasukan" : "Transaksi pengeluaran"
+                  }
+                >
+                  <DataTable
+                    rows={rows.filter(
+                      (row) => effectiveCategoryType(row, byId) === type,
+                    )}
+                    columns={[
+                      {
+                        key: "transactionDate",
+                        label: "Tanggal",
+                        render: (row) => fmtDateTime(row.transactionDate),
+                      },
+                      {
+                        key: "name",
+                        label: "Keterangan",
+                        render: (row) => (
+                          <>
+                            {row.name}
+                            <small className="subtext">
+                              {byId.get(Number(row.category?.id))
+                                ?.category_name ||
+                                row.category?.category_name ||
+                                "Tanpa kategori"}
+                            </small>
+                          </>
+                        ),
+                      },
+                      {
+                        key: "nominal",
+                        label: "Nominal",
+                        numeric: true,
+                        render: (row) => (
+                          <Money value={row.nominal} direction={type} />
+                        ),
+                      },
+                    ]}
+                  />
+                </Panel>
+              ))}
           </>
         )}
       </Resource>

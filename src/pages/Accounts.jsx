@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Icon } from "../components/Icon.jsx";
 import { API } from "../services/api.js";
 import { CFG } from "../services/config.js";
 import { Payload } from "../utils/payload.js";
@@ -7,7 +8,7 @@ import { useApp } from "../store/AppProvider.jsx";
 import {
   Button,
   CopyButton,
-  DataTable,
+  Empty,
   PageHeader,
   Panel,
   Resource,
@@ -166,11 +167,15 @@ export default function Accounts() {
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  const total = (accounts.data || []).reduce(
+    (sum, row) => sum + Number(row.saldo || 0),
+    0,
+  );
   return (
     <>
       <PageHeader
         title="Akun Keuangan"
-        subtitle="Pilih rekening dan kelola identitas akun Anda."
+        subtitle="Pilih kantong untuk melihat atau mencatat transaksi."
       >
         <Button
           permission="akun"
@@ -182,12 +187,35 @@ export default function Accounts() {
         </Button>
         <Button onClick={refresh}>Muat ulang</Button>
       </PageHeader>
-      <Panel title={`${rows.length} rekening`}>
+      {accounts.data?.length > 0 && (
+        <div className="wallet-total">
+          <div>
+            <span>Total saldo semua kantong</span>
+            <strong>{fmtMoney(total)}</strong>
+          </div>
+          {account && (
+            <div>
+              <span>Kantong aktif</span>
+              <strong>{account.name}</strong>
+              <span>{account.accountNumber}</span>
+            </div>
+          )}
+        </div>
+      )}
+      <Panel
+        className="wallet-list"
+        title="Kantong saya"
+        actions={
+          <span className="result-count" role="status">
+            {rows.length} rekening
+          </span>
+        }
+      >
         <div className="toolbar">
           <input
             aria-label="Cari akun"
             type="search"
-            placeholder="Cari nama, rekening, ID…"
+            placeholder="Cari nama atau nomor rekening…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -201,42 +229,48 @@ export default function Accounts() {
           </label>
         </div>
         <Resource resource={accounts}>
-          <DataTable
-            rows={rows}
-            columns={[
-              { key: "id", label: "ID" },
-              { key: "accountNumber", label: "No. rekening" },
-              {
-                key: "name",
-                label: "Nama",
-                render: (row) => (
-                  <strong>
-                    {row.name}
-                    {Number(row.id) === Number(account?.id) ? " · AKTIF" : ""}
+          {!rows.length && (
+            <Empty>
+              {accounts.data?.length
+                ? "Tidak ada kantong yang cocok."
+                : "Buat akun untuk mulai mencatat transaksi."}
+            </Empty>
+          )}
+          <ul className="account-list">
+            {rows.map((row) => {
+              const active = Number(row.id) === Number(account?.id);
+              return (
+                <li key={row.id}>
+                  <div className="entry-title">
+                    <span className="entry-symbol">
+                      <Icon name="akun" />
+                    </span>
+                    <div>
+                      <h3>
+                        {row.name}{" "}
+                        {active && <span className="active-wallet">Aktif</span>}
+                      </h3>
+                      <span>{row.accountNumber}</span>
+                      {row.description && <p>{row.description}</p>}
+                      {CFG.development && (
+                        <small>
+                          ID {row.id} · Pemilik {row.idUser || "—"}
+                        </small>
+                      )}
+                    </div>
+                  </div>
+                  <div className="effective">
+                    {API.effectiveDate(row) && (
+                      <>
+                        Efektif <br />
+                        {fmtDateTime(API.effectiveDate(row))}
+                      </>
+                    )}
+                  </div>
+                  <strong className="account-amount">
+                    {fmtMoney(row.saldo)}
                   </strong>
-                ),
-              },
-              { key: "description", label: "Deskripsi" },
-              { key: "idUser", label: "Pemilik" },
-              {
-                key: "saldo",
-                label: "Saldo",
-                numeric: true,
-                render: (row) => (
-                  <span className="money">{fmtMoney(row.saldo)}</span>
-                ),
-              },
-              {
-                key: "createdDate",
-                label: "Efektif",
-                render: (row) => fmtDateTime(API.effectiveDate(row)),
-              },
-              {
-                key: "actions",
-                label: "Aksi",
-                render: (row) => (
                   <div className="actions">
-                    <Button onClick={() => selectAccount(row.id)}>Pakai</Button>
                     <Button onClick={() => detail(row)}>Detail</Button>
                     <Button
                       permission="akun"
@@ -245,11 +279,18 @@ export default function Accounts() {
                     >
                       Edit
                     </Button>
+                    <Button
+                      disabled={active}
+                      variant={active ? "" : "primary"}
+                      onClick={() => selectAccount(row.id)}
+                    >
+                      {active ? "Dipakai" : "Pakai"}
+                    </Button>
                   </div>
-                ),
-              },
-            ]}
-          />
+                </li>
+              );
+            })}
+          </ul>
         </Resource>
       </Panel>
     </>

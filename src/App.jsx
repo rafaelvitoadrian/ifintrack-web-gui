@@ -9,6 +9,7 @@ import {
 } from "./components/ui.jsx";
 import { Shell } from "./components/Shell.jsx";
 import { AccountPicker } from "./components/AccountPicker.jsx";
+import { fmtMoney } from "./utils/format.js";
 import Login from "./pages/Login.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import { routes } from "./utils/tabs.js";
@@ -70,6 +71,7 @@ function Workspace() {
     tabs,
     account,
     accounts,
+    selectAccount,
     go,
     permissions,
     permissionsReady,
@@ -148,7 +150,25 @@ function Workspace() {
                           ? "Rekening yang dipilih sudah tidak tersedia. Silakan pilih ulang."
                           : "Setiap tab memiliki rekening aktifnya sendiri."}
                     </p>
-                    <AccountPicker />
+                    {accounts.data?.length > 0 && (
+                      <div className="start-accounts">
+                        {accounts.data.slice(0, 3).map((row) => (
+                          <button
+                            type="button"
+                            key={row.id}
+                            className="account-option"
+                            onClick={() => selectAccount(row.id)}
+                          >
+                            <span>
+                              <strong>{row.name}</strong>
+                              <small>{row.accountNumber}</small>
+                            </span>
+                            <span className="money">{fmtMoney(row.saldo)}</span>
+                          </button>
+                        ))}
+                        {accounts.data.length > 3 && <AccountPicker />}
+                      </div>
+                    )}
                     <Button permission="akun" onClick={() => go("akun")}>
                       Kelola akun
                     </Button>

@@ -23,7 +23,15 @@ export default function Categories() {
   );
   const dialogs = useDialogs();
   const [query, setQuery] = useState("");
+  const [type, setType] = useState("");
   const list = resource.data || [];
+  const filtered = list.filter(
+    (row) =>
+      (!type || String(row.category_type) === type) &&
+      String(row.category_name)
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
   const counts = new Map();
   list.forEach((row) =>
     counts.set(row.category_name, (counts.get(row.category_name) || 0) + 1),
@@ -100,7 +108,7 @@ export default function Categories() {
     <>
       <PageHeader
         title="Kategori"
-        subtitle={`${account.name} · ${list.filter((row) => Number(row.category_type) === 1).length} pemasukan / ${list.filter((row) => Number(row.category_type) === 2).length} pengeluaran`}
+        subtitle={`${account.name} · ${account.accountNumber}`}
       >
         <Button
           permission="kategori"
@@ -112,7 +120,15 @@ export default function Categories() {
         </Button>
         <Button onClick={resource.reload}>Muat ulang</Button>
       </PageHeader>
-      <Panel title="Daftar kategori">
+      <Panel
+        title="Daftar kategori"
+        className="category-list"
+        actions={
+          <span className="result-count" role="status">
+            {filtered.length} kategori
+          </span>
+        }
+      >
         <div className="toolbar">
           <input
             type="search"
@@ -121,6 +137,24 @@ export default function Categories() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
+          <div
+            className="view-options"
+            role="group"
+            aria-label="Filter kategori"
+          >
+            {["Semua", "Pemasukan", "Pengeluaran"].map((label, i) => {
+              const key = i ? String(i) : "";
+              return (
+                <Button
+                  key={label}
+                  aria-pressed={type === key}
+                  onClick={() => setType(key)}
+                >
+                  {label}
+                </Button>
+              );
+            })}
+          </div>
         </div>
         {duplicates.length > 0 && (
           <Notice tone="warn">
@@ -131,11 +165,12 @@ export default function Categories() {
         )}
         <Resource resource={resource}>
           <DataTable
-            rows={list.filter((row) =>
-              `${row.category_name}`
-                .toLowerCase()
-                .includes(query.toLowerCase()),
-            )}
+            rows={filtered}
+            empty={
+              list.length
+                ? "Tidak ada kategori yang cocok."
+                : "Belum ada kategori di kantong ini."
+            }
             columns={[
               {
                 key: "category_name",

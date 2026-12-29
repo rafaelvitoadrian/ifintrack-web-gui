@@ -1,8 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import { CFG } from "../services/config.js";
 import { API } from "../services/api.js";
 import { useApp } from "../store/AppProvider.jsx";
 import {
+  Button,
+  Empty,
   CopyButton,
   KeyValues,
   Notice,
@@ -48,56 +50,112 @@ export default function ApiDocs() {
     }
     return `curl -i -X ${item.method} '${url}' ${headers.join(" ")}${body}`;
   }
+  const [query, setQuery] = useState("");
+  const [method, setMethod] = useState("");
+  const methods = [
+    ...new Set(
+      CFG.apiDocs.flatMap((group) => group.items.map((item) => item.method)),
+    ),
+  ];
+  const groups = CFG.apiDocs
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) =>
+          (!method || item.method === method) &&
+          [group.group, item.path, item.desc]
+            .join(" ")
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()),
+      ),
+    }))
+    .filter((group) => group.items.length);
   const total = CFG.apiDocs.reduce((sum, group) => sum + group.items.length, 0);
   return (
     <>
       <PageHeader
         title="Dokumentasi API"
-        subtitle={`${total} endpoint · kontrak service yang digunakan aplikasi`}
+        subtitle={`${total} endpoint yang digunakan IFINTRACK`}
       />
+      <div className="toolbar api-search">
+        <input
+          aria-label="Cari endpoint"
+          type="search"
+          placeholder="Cari alamat, fungsi, atau grup…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          aria-label="Metode HTTP"
+          value={method}
+          onChange={(e) => setMethod(e.target.value)}
+        >
+          <option value="">Semua metode</option>
+          {methods.map((item) => (
+            <option key={item}>{item}</option>
+          ))}
+        </select>
+        <span role="status" className="result-count">
+          {groups.reduce((n, g) => n + g.items.length, 0)} hasil
+        </span>
+        {(query || method) && (
+          <Button
+            onClick={() => {
+              setQuery("");
+              setMethod("");
+            }}
+          >
+            Hapus filter
+          </Button>
+        )}
+      </div>
       <Notice>
         {API.isProxyMode()
           ? "Mode proxy: browser → /__akun → host API pilihan."
           : "Mode direct: backend harus mengizinkan CORS."}{" "}
-        Contoh curl memakai placeholder; isi parameter dan kredensial sendiri.
+        Sesuaikan parameter contoh sebelum menjalankan curl.
       </Notice>
-      {CFG.apiDocs.map((group) => (
+      {!groups.length && <Empty>Tidak ada endpoint yang cocok.</Empty>}
+      {groups.map((group) => (
         <Panel key={group.group} title={group.group}>
           <div className="panel-body stack">
             {group.items.map((item) => (
-              <article className="endpoint" key={`${item.method}:${item.path}`}>
-                <div className="toolbar">
-                  <strong className="amber">{item.method}</strong>
+              <details className="endpoint" key={`${item.method}:${item.path}`}>
+                <summary>
+                  <strong data-method={item.method}>{item.method}</strong>
                   <code>{item.path}</code>
                   <span className="muted">{item.auth}</span>
+                </summary>
+                <div className="endpoint-detail">
                   <CopyButton value={curl(item)}>Salin curl</CopyButton>
+                  <p>{item.desc}</p>
+                  <KeyValues
+                    entries={[
+                      ["Params", item.params],
+                      ["Returns", item.returns],
+                      item.note && ["Catatan", item.note],
+                    ]}
+                  />
+                  {CFG.development && item.example && (
+                    <details>
+                      <summary>Contoh body</summary>
+                      <pre className="json">{item.example}</pre>
+                    </details>
+                  )}
                 </div>
-                <p>{item.desc}</p>
-                <KeyValues
-                  entries={[
-                    ["Params", item.params],
-                    ["Returns", item.returns],
-                    item.note && ["Catatan", item.note],
-                  ]}
-                />
-                {CFG.development && item.example && (
-                  <details>
-                    <summary>Contoh body</summary>
-                    <pre className="json">{item.example}</pre>
-                  </details>
-                )}
-              </article>
+              </details>
             ))}
           </div>
         </Panel>
       ))}
-      <Panel title="Catatan backend">
+      <details className="technical">
+        <summary>Catatan backend</summary>
         <ul className="panel-body notes-list">
           {Object.entries(CFG.notes).map(([key, note]) => (
             <li key={key}>{note}</li>
           ))}
         </ul>
-      </Panel>
+      </details>
     </>
   );
 }

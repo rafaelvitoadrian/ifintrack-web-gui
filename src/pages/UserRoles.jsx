@@ -460,7 +460,7 @@ export default function UserRoles() {
     <div className="management-page">
       <PageHeader
         title="User Roles"
-        subtitle="Role dan hak akses function pengguna."
+        subtitle="Tinjau peran dan hak akses untuk setiap fungsi."
       >
         <Button
           permission="userroles"
@@ -550,6 +550,7 @@ export default function UserRoles() {
         )}
         <Resource resource={results}>
           <DataTable
+            empty={query ? "Tidak ada peran yang cocok." : "Belum ada peran."}
             rows={roles}
             rowKey={roleId}
             columns={[

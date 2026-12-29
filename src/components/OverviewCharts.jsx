@@ -178,6 +178,7 @@ export function CashflowChart({ rows }) {
   );
 }
 export function ExpenseDonut({ rows, total }) {
+  const [selection, setSelection] = useState(null);
   // Signed corrections cannot be represented honestly as donut slices.
   if (rows.some((row) => row.amount < 0))
     return (
@@ -206,6 +207,7 @@ export function ExpenseDonut({ rows, total }) {
       name: "Kategori lainnya",
       amount: rows.slice(5).reduce((sum, row) => sum + row.amount, 0),
     });
+  const selected = top.find((row) => row.id === selection);
   let offset = 0;
   return (
     <div className="fin-donut-layout">
@@ -230,7 +232,8 @@ export function ExpenseDonut({ rows, total }) {
                 pathLength="100"
                 fill="none"
                 stroke={chartColors[index]}
-                strokeWidth="25"
+                opacity={selected && selected !== row ? 0.32 : 1}
+                strokeWidth={selected === row ? 30 : 25}
                 strokeDasharray={`${arc} ${100 - arc}`}
                 strokeDashoffset={-start}
                 transform="rotate(-90 100 100)"
@@ -242,17 +245,23 @@ export function ExpenseDonut({ rows, total }) {
             );
           })}
         </svg>
-        <div className="fin-donut-center">
-          <small>Total</small>
-          <strong>{fmtMoney(total)}</strong>
+        <div className="fin-donut-center" aria-live="polite" aria-atomic="true">
+          <small>{selected?.name ?? "Total"}</small>
+          <strong>{fmtMoney(selected?.amount ?? total)}</strong>
         </div>
       </div>
       <ul className="fin-donut-legend">
         {top.map((row, index) => (
           <li key={row.id}>
-            <i style={{ background: chartColors[index] }} />
-            <span>{row.name}</span>
-            <strong>{((row.amount / total) * 100).toFixed(0)}%</strong>
+            <button
+              type="button"
+              aria-pressed={selected === row}
+              onClick={() => setSelection(selected === row ? null : row.id)}
+            >
+              <i style={{ background: chartColors[index] }} />
+              <span>{row.name}</span>
+              <strong>{((row.amount / total) * 100).toFixed(0)}%</strong>
+            </button>
           </li>
         ))}
       </ul>

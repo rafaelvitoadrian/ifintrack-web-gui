@@ -142,7 +142,7 @@ export function Shell({ children }) {
         </section>
         {secondary.some(canRoute) && (
           <section>
-            <h2>Workspace</h2>
+            <h2>Operasional</h2>
             {secondary.filter(canRoute).map(navButton)}
           </section>
         )}
@@ -251,7 +251,7 @@ export function Shell({ children }) {
               onClick={openChat}
             >
               <Icon name="ai" />
-              <span>Asisten AI</span>
+              <span>Tebby AI</span>
             </Button>
             <span className="fin-topbar-divider" />
             <Button
@@ -379,13 +379,37 @@ export function Shell({ children }) {
             </Button>
           </div>
         </div>
-        <main id="workspace" className="workspace" tabIndex={-1}>
+        <main
+          id="workspace"
+          data-page={tabs.active.route}
+          className="workspace"
+          tabIndex={-1}
+        >
           {children}
         </main>
-        <footer className="fin-footer">
-          <span>IFINTRACK · Keuangan yang lebih terarah.</span>
-          <span>{account?.name || "Pilih kantong untuk mulai"}</span>
-        </footer>
+        {chat !== "open" && !logOpen && canRoute("dashboard") && (
+          <nav className="mobile-dock" aria-label="Akses cepat">
+            {["dashboard", "transaksi", "akun", "report"]
+              .filter(canRoute)
+              .map((key) => (
+                <Button
+                  key={key}
+                  onClick={() => {
+                    navigate(key);
+                    window.scrollTo(0, 0);
+                  }}
+                  aria-current={tabs.active.route === key ? "page" : undefined}
+                >
+                  <Icon name={key} size={21} />
+                  {key === "report" ? "Laporan" : labels[key]}
+                </Button>
+              ))}
+            <Button onClick={() => mobileRef.current.showModal()}>
+              <Icon name="menu" size={21} />
+              Semua
+            </Button>
+          </nav>
+        )}
       </div>
       {can("log") && logOpen && (
         <aside className="log-drawer" aria-label="Log request API">

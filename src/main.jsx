@@ -8,6 +8,7 @@ import "./styles/operations.css";
 import "./styles/agent.css";
 import "./styles/usability.css";
 import "./styles/login.css";
+import "./styles/workspace.css";
 
 // The only DOM lookup is React's bootstrap mount.
 createRoot(document.getElementById("root")).render(<App />);

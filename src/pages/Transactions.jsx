@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Icon } from "../components/Icon.jsx";
 import { API } from "../services/api.js";
 import { CFG } from "../services/config.js";
 import { useApp } from "../store/AppProvider.jsx";
 import { useAccountData } from "../hooks/useAccountData.js";
-import { fmtDateTime } from "../utils/format.js";
+import { fmtMoney, fmtDateTime } from "../utils/format.js";
 import { useTransactionEditor } from "../hooks/useTransactionEditor.js";
 import {
   Button,
@@ -29,16 +30,26 @@ export function transactionColumns(categories = [], action) {
       key: "name",
       label: "Transaksi",
       render: (row) => (
-        <>
-          <strong>{row.name || "—"}</strong>
-          <small className="subtext">
-            {row.category?.category_name ||
-              categories.find(
-                (category) => Number(category.id) === Number(row.category?.id),
-              )?.category_name ||
-              "Tanpa kategori"}
-          </small>
-        </>
+        <div className="entry-title">
+          <span
+            className={
+              Number(row.jenis) === 1 ? "entry-symbol in" : "entry-symbol out"
+            }
+          >
+            <Icon name={Number(row.jenis) === 1 ? "up" : "expense"} size={18} />
+          </span>
+          <div>
+            <strong>{row.name || "—"}</strong>
+            <small className="subtext">
+              {row.category?.category_name ||
+                categories.find(
+                  (category) =>
+                    Number(category.id) === Number(row.category?.id),
+                )?.category_name ||
+                "Tanpa kategori"}
+            </small>
+          </div>
+        </div>
       ),
     },
     {
@@ -64,6 +75,7 @@ export default function Transactions() {
   const dialogs = useDialogs();
   const [query, setQuery] = useState(tabs.active.params?.query || "");
   const [direction, setDirection] = useState("");
+  const [order, setOrder] = useState("newest");
   const [limit, setLimit] = useState(100);
   const handledDetail = useRef(null);
   useEffect(() => {
@@ -142,25 +154,33 @@ export default function Transactions() {
       if (row) detail(row);
     }
   }, [resource.data, tabs.active.params?.detailId]);
-  const rows = transactions.filter(
-    (row) =>
-      (!direction || String(row.jenis) === direction) &&
-      [
-        row.name,
-        row.description,
-        row.internalreference,
-        row.externalreference,
-        row.nominal,
-        row.category?.category_name,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-  );
-  const income = transactions
+  const rows = transactions
+    .filter(
+      (row) =>
+        (!direction || String(row.jenis) === direction) &&
+        [
+          row.name,
+          row.description,
+          row.internalreference,
+          row.externalreference,
+          row.nominal,
+          row.category?.category_name,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        (order === "newest" ? -1 : 1) *
+        String(a.transactionDate || "").localeCompare(
+          String(b.transactionDate || ""),
+        ),
+    );
+  const income = rows
     .filter((row) => Number(row.jenis) === 1)
     .reduce((sum, row) => sum + Number(row.nominal || 0), 0);
-  const expense = transactions
+  const expense = rows
     .filter((row) => Number(row.jenis) === 2)
     .reduce((sum, row) => sum + Number(row.nominal || 0), 0);
   return (
@@ -180,16 +200,33 @@ export default function Transactions() {
         </Button>
         <Button onClick={resource.reload}>Muat ulang</Button>
       </PageHeader>
+      {resource.data && (
+        <section className="ledger-summary" aria-label="Ringkasan hasil filter">
+          <div>
+            <span>Arus kas bersih</span>
+            <strong>{fmtMoney(income - expense)}</strong>
+          </div>
+          <div>
+            <span>
+              <Icon name="up" size={16} /> Pemasukan
+            </span>
+            <strong className="positive">{fmtMoney(income)}</strong>
+          </div>
+          <div>
+            <span>
+              <Icon name="expense" size={16} /> Pengeluaran
+            </span>
+            <strong className="negative">{fmtMoney(expense)}</strong>
+          </div>
+        </section>
+      )}
       <Panel
         title="Buku transaksi"
+        className="entry-list"
         actions={
-          <>
-            <Money value={income} direction={1} />
-            <Money value={expense} direction={2} />
-            <span>
-              Net <Money value={income - expense} signed />
-            </span>
-          </>
+          <span className="result-count" role="status">
+            {rows.length} dari {transactions.length} transaksi
+          </span>
         }
       >
         <div className="toolbar">
@@ -218,9 +255,25 @@ export default function Transactions() {
               </option>
             ))}
           </select>
-          <span>
-            {rows.length} / {transactions.length} baris
-          </span>
+          <select
+            aria-label="Urutan transaksi"
+            value={order}
+            onChange={(e) => setOrder(e.target.value)}
+          >
+            <option value="newest">Terbaru dahulu</option>
+            <option value="oldest">Terlama dahulu</option>
+          </select>
+          {(query || direction) && (
+            <Button
+              onClick={() => {
+                setDirection("");
+                setQuery("");
+                setLimit(100);
+              }}
+            >
+              Hapus filter
+            </Button>
+          )}
         </div>
         {categoryError && (
           <Notice tone="warn">
@@ -229,6 +282,12 @@ export default function Transactions() {
         )}
         <Resource resource={resource}>
           <DataTable
+            caption="Daftar transaksi"
+            empty={
+              transactions.length
+                ? "Tidak ada transaksi yang cocok. Coba ubah filter."
+                : "Belum ada transaksi di kantong ini."
+            }
             rows={rows.slice(0, limit)}
             columns={transactionColumns(categories, (row) => (
               <div className="actions">
