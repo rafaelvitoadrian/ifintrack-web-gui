@@ -1645,3 +1645,13 @@
 .fin-chart-data :is(th, td):first-child {
   width: 88px;
 }
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 14px 22px 18px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

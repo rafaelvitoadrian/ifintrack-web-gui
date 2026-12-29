@@ -4,7 +4,7 @@ import { API } from "../src/services/api.js";
 import { defaultApi, productionApi } from "../src/services/backend.js";
 import { installPermissionPolicy } from "../src/services/authorization.js";
 import { updateSession } from "../src/store/session.js";
-import { handleRequest } from "../cloudflare/worker.js";
+import { handleRequest } from "./worker.mjs";
 import { uploadDocument } from "../src/services/finance-agent.js";
 
 function mock(t, fetch) {

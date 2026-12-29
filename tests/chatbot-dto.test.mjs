@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import mcp from '../server/mcp.js';
-import {handleRequest} from '../cloudflare/worker.js';
+import { handleRequest } from './worker.mjs';
 
 test('analysis accepts a bare account array and verifies prepared ownership', async () => {
   const original = globalThis.fetch;

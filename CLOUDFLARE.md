@@ -3,6 +3,8 @@
 ## Konfigurasi produksi
 
 - Frontend di https://fintrack-new-gen.pages.dev menggunakan Pages Functions. Setel `AKUN_API_HOST` ke `https://api-ifintrack.rafaelvito.online`. Alamat ini juga menjadi nilai awal jika variabel kosong atau masih menunjuk ke LAN lama.
+- Situs hanya meneruskan permintaan ke backend produksi, `AKUN_API_HOST`, dan `AKUN_DAILY_SCHEDULE_HOST`. Untuk mengizinkan backend lain, isi `AKUN_ALLOWED_BACKENDS` dengan alamat lengkap yang dipisahkan koma, misalnya `https://dev-ifintrack.rafaelvito.online`. Alamat di luar daftar ditolak dengan status 403, termasuk untuk chat lama dan MCP. Hanya backend tepercaya yang boleh memeriksa token sebelum kunci AI dipakai.
+- Halaman dikirim dengan Content-Security-Policy, HSTS, dan larangan tampil di dalam situs lain. Skrip inline di `index.html` diberi nonce otomatis; skrip atau sambungan ke domain lain perlu ditambahkan di `protect()` pada `cloudflare/worker.js`.
 - Aktifkan `AKUN_MASTRA_ENABLED=true`. Tebby memakai server sendiri di `https://ai-ifintrack.rafaelvito.online`. Untuk alamat HTTPS lain, isi `AKUN_AGENT_PROXY`. Untuk kembali ke Worker Cloudflare `akunkeuangan-finance-agent`, isi `AKUN_AGENT_PROXY=binding` dan pertahankan binding `FINANCE_AGENT`. Riwayat chat kedua server terpisah.
 - Daftar `AGENT_ALLOWED_BACKENDS` di server Tebby harus mencakup origin API yang dipilih saat login. Permintaan diteruskan dari server situs, jadi `AGENT_ALLOWED_ORIGINS` tidak perlu diisi.
 - Cek `/__ping`, `/__akun/agent/config`, dan `/__akun/health/ready` dengan header `x-akun-target` berisi origin API. Endpoint terakhir mengembalikan status UP jika PostgreSQL siap.

@@ -151,4 +151,71 @@ function effectiveCategoryType(transaction, categoriesById) {
     : Number(transaction.jenis);
 }
 
-export { dateOnly, periodText, summarize, effectiveCategoryType };
+/** The same model as `summarize`, from totals the server has already counted. */
+function reportModel(account, data, months = data.buckets, range = {}) {
+  const value = (raw) => Number(raw || 0);
+  const income = value(data.income);
+  const expense = value(data.expense);
+  const rows = (type) =>
+    data.categories
+      .filter((row) => Number(row.category_type) === type)
+      .map((row) => {
+        const total = type === 1 ? income : expense;
+        return {
+          id: row.category_id,
+          name: row.category_name || "Tanpa kategori",
+          type: type === 1 ? "income" : "expense",
+          unclassified: row.category_id == null,
+          amount: value(row.amount),
+          count: value(row.count),
+          share: total ? (value(row.amount) / total) * 100 : 0,
+        };
+      });
+  const byMonth = new Map();
+  for (const bucket of months) {
+    const month = bucket.date.slice(0, 7);
+    const entry = byMonth.get(month) || { month, income: 0, expense: 0 };
+    entry.income += value(bucket.income);
+    entry.expense += value(bucket.expense);
+    byMonth.set(month, entry);
+  }
+  const start = range.from || data.date_from;
+  const end = range.to || data.date_to;
+  const part = (date, from, to) => Number(date.slice(from, to));
+  const span =
+    start && end
+      ? (part(end, 0, 4) - part(start, 0, 4)) * 12 +
+        part(end, 5, 7) -
+        part(start, 5, 7) +
+        1
+      : 0;
+  return {
+    account,
+    income,
+    expense,
+    net: value(data.net),
+    count: value(data.count),
+    firstDate: data.date_from,
+    lastDate: data.date_to,
+    incomeCategoryRows: rows(1),
+    expenseCategoryRows: rows(2),
+    categoryTypeMismatches: value(data.mismatched),
+    months: [...byMonth.values()],
+    avgMonthlyExpense: span ? expense / span : 0,
+  };
+}
+
+/** First day of the twelve months that end at `day`. */
+function lastYearFrom(day) {
+  const date = new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 12, 1));
+  return date.toISOString().slice(0, 10);
+}
+
+export {
+  dateOnly,
+  periodText,
+  summarize,
+  effectiveCategoryType,
+  reportModel,
+  lastYearFrom,
+};

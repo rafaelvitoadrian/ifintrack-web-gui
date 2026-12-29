@@ -1,3 +1,41 @@
+/** Date keys of the `days` days that end at `endKey`. */
+export function dayKeys(endKey, days) {
+  const date = new Date(`${endKey}T12:00:00`);
+  date.setDate(date.getDate() - days);
+  return Array.from({ length: days }, () => {
+    date.setDate(date.getDate() + 1);
+    return dateKey(date);
+  });
+}
+/** The model of `buildOverview`, from server totals, daily buckets and recent rows. */
+export function reportOverview(data, buckets, recent, keys) {
+  const value = (raw) => Number(raw || 0);
+  const days = new Map(buckets.map((row) => [row.date, row]));
+  const of = (type) =>
+    data.categories.filter((row) => Number(row.category_type) === type);
+  const count = (rows) => rows.reduce((sum, row) => sum + value(row.count), 0);
+  return {
+    from: keys[0],
+    to: keys.at(-1),
+    income: value(data.income),
+    expense: value(data.expense),
+    net: value(data.net),
+    daily: keys.map((date) => ({
+      date,
+      income: value(days.get(date)?.income),
+      expense: value(days.get(date)?.expense),
+    })),
+    categories: of(2).map((row) => ({
+      id: row.category_id ?? "none",
+      name: row.category_name || "Tanpa kategori",
+      amount: value(row.amount),
+    })),
+    recent,
+    count: value(data.count),
+    incomeCount: count(of(1)),
+    expenseCount: count(of(2)),
+  };
+}
 // Local date keys deliberately avoid UTC conversion around midnight in Indonesia.
 export function dateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;

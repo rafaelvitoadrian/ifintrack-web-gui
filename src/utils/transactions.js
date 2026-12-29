@@ -13,3 +13,48 @@ export function transactionPayload(values, accountId, record) {
   else payload.externalreference = values.externalreference?.trim() || null;
   return payload;
 }
+
+/** Filter, order and page a full list the way the API does. */
+export function pageLocally(rows, query = {}) {
+  const { page = 1, limit = 50, search = "", jenis, sort_order } = query;
+  const term = search.toLowerCase();
+  const day = (row) => String(row.transactionDate || "").slice(0, 10);
+  const matches = rows
+    .filter(
+      (row) =>
+        (!jenis || String(row.jenis) === String(jenis)) &&
+        (!query.date_from || (day(row) && day(row) >= query.date_from)) &&
+        (!query.date_to || (day(row) && day(row) <= query.date_to)) &&
+        [
+          row.name,
+          row.description,
+          row.internalreference,
+          row.externalreference,
+          row.nominal,
+          row.category?.category_name,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(term),
+    )
+    .sort(
+      (a, b) =>
+        (sort_order === "asc" ? 1 : -1) *
+        (String(a.transactionDate || "").localeCompare(
+          String(b.transactionDate || ""),
+        ) || Number(a.id) - Number(b.id)),
+    );
+  const sum = (type) =>
+    matches.reduce(
+      (total, row) =>
+        total + (Number(row.jenis) === type ? Number(row.nominal || 0) : 0),
+      0,
+    );
+  return {
+    rows: matches.slice((page - 1) * limit, page * limit),
+    total: matches.length,
+    pages: Math.ceil(matches.length / limit),
+    income: sum(1),
+    expense: sum(2),
+  };
+}

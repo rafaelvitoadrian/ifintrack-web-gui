@@ -203,10 +203,10 @@ export default function Settings() {
                 if (
                   await dialogs.confirm({
                     title: "Keluar",
-                    message: "Hapus token dari browser dan kembali ke login?",
+                    message: "Sesi akun ini akan berakhir di semua perangkat.",
                   })
                 )
-                  logout();
+                  logout(true);
               }}
             >
               Keluar
