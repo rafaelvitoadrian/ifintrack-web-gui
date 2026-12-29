@@ -34,7 +34,11 @@ export function assertRequestPermission(method, rawPath, context) {
     deny();
   }
   const verb = String(method).toUpperCase();
-  if (verb === "POST" && path === "/api/v1/user/loginv2") return;
+  if (
+    verb === "POST" &&
+    ["/api/v1/user/loginv2", "/api/v1/user/logout"].includes(path)
+  )
+    return;
   const replay = path === "/api/v1/integration";
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(verb) && !replay) return;
   let menu;

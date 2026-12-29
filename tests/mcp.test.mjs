@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import mcp from "../server/mcp.js";
 import ai from "../server/ai.js";
 import http from "node:http";
-import { handleRequest } from "../cloudflare/worker.js";
+import { handleRequest } from "./worker.mjs";
 
 function fixture() {
   const state = {

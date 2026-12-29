@@ -21,6 +21,10 @@ const read = (key) => {
 let state = Object.fromEntries(
   Object.keys(defaults).map((key) => [key, read(key)]),
 );
+// A saved address the site no longer forwards to would fail every request.
+const allowedHosts = globalThis.window?.__AKUN_RUNTIME__?.allowedHosts;
+if (allowedHosts && !allowedHosts.includes(state.host))
+  state = { ...state, host: defaults.host, token: "" };
 export const getSnapshot = () => state;
 export const subscribe = (listener) => {
   listeners.add(listener);

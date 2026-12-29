@@ -1,13 +1,8 @@
 import React, { useState } from "react";
 import { dateKey } from "../utils/overview.js";
 import { useApp } from "../store/AppProvider.jsx";
-import { useAccountData } from "../hooks/useAccountData.js";
-import {
-  dateOnly,
-  effectiveCategoryType,
-  periodText,
-  summarize,
-} from "../utils/report.js";
+import { useReport, useTransactionPage } from "../hooks/useAccountData.js";
+import { periodText } from "../utils/report.js";
 import { fmtMoney, fmtDateTime } from "../utils/format.js";
 import {
   Button,
@@ -16,6 +11,7 @@ import {
   Money,
   Notice,
   PageHeader,
+  Pager,
   Panel,
   Resource,
 } from "../components/ui.jsx";
@@ -23,34 +19,13 @@ import { CategoryBars, Metrics, TrendChart } from "../components/Charts.jsx";
 import { DateInput } from "../components/DateInput.jsx";
 export default function Report() {
   const { account } = useApp();
-  const resource = useAccountData();
   const [section, setSection] = useState("Kategori");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [order, setOrder] = useState("newest");
-  const {
-    transactions = [],
-    categories = [],
-    categoryError,
-  } = resource.data || {};
-  const rows = transactions
-    .filter((row) => {
-      const day = dateOnly(row.transactionDate);
-      return (
-        (!from || (day && day >= from)) &&
-        (!to || (day && day <= to)) &&
-        [1, 2].includes(Number(row.jenis))
-      );
-    })
-    .sort(
-      (a, b) =>
-        (order === "oldest" ? 1 : -1) *
-          dateOnly(a.transactionDate).localeCompare(
-            dateOnly(b.transactionDate),
-          ) || Number(b.id) - Number(a.id),
-    );
-  const model = summarize(account, rows, categories, { from, to });
-  const byId = new Map(categories.map((row) => [Number(row.id), row]));
+  const resource = useReport(from, to);
+  const { categoryError } = resource;
+  const { model, categories = [] } = resource.data || {};
   const categoryColumns = [
     { key: "name", label: "Kategori" },
     {
@@ -147,7 +122,7 @@ export default function Report() {
         </div>
       </Panel>
       <Resource resource={resource}>
-        {from && to && from > to ? (
+        {!model ? (
           <div role="alert">
             <Notice tone="danger">
               Tanggal mulai harus sebelum atau sama dengan tanggal akhir.
@@ -194,7 +169,7 @@ export default function Report() {
                 {
                   label: "Selisih",
                   value: fmtMoney(model.net),
-                  note: `${rows.length} transaksi`,
+                  note: `${model.count.toLocaleString("id-ID")} transaksi`,
                 },
                 {
                   label: "Pengeluaran per bulan",
@@ -285,59 +260,82 @@ export default function Report() {
                         <Money value={row.income - row.expense} signed />
                       ),
                     },
-                    { key: "count", label: "Trx", numeric: true },
+                    ...(model.months.some((row) => row.count != null)
+                      ? [{ key: "count", label: "Trx", numeric: true }]
+                      : []),
                   ]}
                 />
               </Panel>
             )}
             {section === "Transaksi" &&
               [1, 2].map((type) => (
-                <Panel
-                  key={type}
-                  title={
-                    type === 1 ? "Transaksi pemasukan" : "Transaksi pengeluaran"
-                  }
-                >
-                  <DataTable
-                    rows={rows.filter(
-                      (row) => effectiveCategoryType(row, byId) === type,
-                    )}
-                    columns={[
-                      {
-                        key: "transactionDate",
-                        label: "Tanggal",
-                        render: (row) => fmtDateTime(row.transactionDate),
-                      },
-                      {
-                        key: "name",
-                        label: "Keterangan",
-                        render: (row) => (
-                          <>
-                            {row.name}
-                            <small className="subtext">
-                              {byId.get(Number(row.category?.id))
-                                ?.category_name ||
-                                row.category?.category_name ||
-                                "Tanpa kategori"}
-                            </small>
-                          </>
-                        ),
-                      },
-                      {
-                        key: "nominal",
-                        label: "Nominal",
-                        numeric: true,
-                        render: (row) => (
-                          <Money value={row.nominal} direction={type} />
-                        ),
-                      },
-                    ]}
-                  />
-                </Panel>
+                <TransactionPanel
+                  key={`${type}:${from}:${to}:${order}`}
+                  type={type}
+                  range={{ date_from: from, date_to: to }}
+                  order={order}
+                  categories={categories}
+                />
               ))}
           </>
         )}
       </Resource>
     </>
+  );
+}
+
+/** One direction of the report's transactions, a page at a time. */
+function TransactionPanel({ type, range, order, categories }) {
+  const [page, setPage] = useState(1);
+  const resource = useTransactionPage({
+    ...range,
+    page,
+    jenis: String(type),
+    sort_order: order === "oldest" ? "asc" : "desc",
+  });
+  const names = new Map(
+    categories.map((row) => [Number(row.id), row.category_name]),
+  );
+  return (
+    <Panel title={type === 1 ? "Transaksi pemasukan" : "Transaksi pengeluaran"}>
+      <Resource resource={resource}>
+        <DataTable
+          rows={resource.data?.rows}
+          columns={[
+            {
+              key: "transactionDate",
+              label: "Tanggal",
+              render: (row) => fmtDateTime(row.transactionDate),
+            },
+            {
+              key: "name",
+              label: "Keterangan",
+              render: (row) => (
+                <>
+                  {row.name}
+                  <small className="subtext">
+                    {names.get(Number(row.category?.id)) ||
+                      row.category?.category_name ||
+                      "Tanpa kategori"}
+                  </small>
+                </>
+              ),
+            },
+            {
+              key: "nominal",
+              label: "Nominal",
+              numeric: true,
+              render: (row) => <Money value={row.nominal} direction={type} />,
+            },
+          ]}
+        />
+        <Pager
+          page={page}
+          pages={resource.data?.pages ?? 0}
+          onPage={setPage}
+          busy={resource.updating}
+        />
+      </Resource>
+    </Panel>
   );
 }

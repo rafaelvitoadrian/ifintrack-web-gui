@@ -95,11 +95,11 @@ export function Shell({ children }) {
     if (
       await dialogs.confirm({
         title: "Keluar",
-        message: "Hapus sesi login dari browser?",
+        message: "Sesi akun ini akan berakhir di semua perangkat.",
       })
     ) {
       mobileRef.current?.close();
-      logout();
+      logout(true);
     }
   };
   const tabAccountLabel = (tab) => {

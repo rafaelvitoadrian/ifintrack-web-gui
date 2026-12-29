@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleRequest, targetUrl } from '../cloudflare/worker.js';
+import { allowedHosts, handleRequest as worker, targetUrl } from '../cloudflare/worker.js';
+import { handleRequest } from './worker.mjs';
 import { readAIResponse } from '../src/services/ai.js';
 import ai from '../server/ai.js';
 import stream from '../server/ai-stream.js';
@@ -95,7 +96,7 @@ test('HTML gets runtime config safely; AI config never returns secret keys', asy
   const config = await handleRequest(new Request('https://ui.example/__akun/ai/config'), env, assets);
   const data = await config.json();
   assert.equal(data.active.ready, true);
-  assert.equal(data.active.endpoint, 'https://ai.example/v1/chat/completions');
+  assert.doesNotMatch(JSON.stringify(data), /ai\.example/, 'the provider address stays private');
   assert.doesNotMatch(JSON.stringify(data), /secret-value/);
   const disabled = await handleRequest(new Request('https://ui.example/__akun/ai/chat', { method: 'POST', body: JSON.stringify({ target: 'https://api.example' }) }), {}, assets);
   assert.equal(disabled.status, 503);
@@ -232,4 +233,55 @@ test('provider model and context limit failures return useful errors without lea
     errorCode = 'context_length_exceeded';
     assert.match((await (await handleRequest(request(), env, () => {})).json()).error, /Konteks melebihi/);
   } finally { globalThis.fetch = original; }
+});
+
+test('only configured backends are reachable, for the API, chat and MCP', async () => {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input) => { calls.push(String(input)); return Response.json({ data: [] }); };
+  const env = { AKUN_API_HOST: 'https://api.example', AKUN_ALLOWED_BACKENDS: 'https://dev.example/, not a url://', AKUN_AI_ENABLED: 'true', AKUN_AI_PROVIDER: 'custom', AKUN_AI_CUSTOM_BASE__URL: 'https://ai.example/v1', AKUN_AI_CUSTOM_API__KEY: 'provider-secret', AKUN_AI_CUSTOM_MODEL: 'model' };
+  const assets = () => { throw new Error('unexpected assets'); };
+  const send = (path, options) => worker(new Request('https://ui.example/__akun' + path, options), env, assets);
+  try {
+    assert.deepEqual(allowedHosts(env).slice(1), ['https://api.example', 'https://dev.example']);
+    for (const target of ['https://attacker.example', 'http://api.example', 'https://api.example:8443', 'https://api.example/other', 'http://169.254.169.254']) {
+      assert.equal((await send('/api/test', { headers: { 'x-akun-target': target } })).status, 403, target);
+      assert.equal((await send('/ai/mcp', { method: 'POST', body: '{}', headers: { 'x-akun-target': target, Authorization: 'Bearer t' } })).status, 403, target);
+      assert.equal((await send('/ai/chat', { method: 'POST', body: JSON.stringify({ target, token: 'anything', question: 'Halo' }) })).status, 403, target);
+    }
+    assert.deepEqual(calls, []);
+    assert.equal((await send('/api/test', { headers: { 'x-akun-target': 'https://dev.example' } })).status, 200);
+    assert.equal((await send('/ai/chat', { method: 'POST', body: '{}', headers: { Origin: 'https://other.example' } })).status, 403);
+  } finally { globalThis.fetch = original; }
+});
+
+test('the AI key is never used for a login the backend rejects', async () => {
+  const original = globalThis.fetch;
+  let provider = 0;
+  globalThis.fetch = async (input) => {
+    if (new URL(input).host === 'ai.example') { provider++; return Response.json({ choices: [{ message: { content: 'x' } }] }); }
+    return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  };
+  const env = { AKUN_API_HOST: 'https://api.example', AKUN_AI_ENABLED: 'true', AKUN_AI_PROVIDER: 'custom', AKUN_AI_CUSTOM_BASE__URL: 'https://ai.example/v1', AKUN_AI_CUSTOM_API__KEY: 'provider-secret', AKUN_AI_CUSTOM_MODEL: 'model', AKUN_AI_RETRY__COUNT: '0' };
+  try {
+    for (const extra of [{}, { prepared: [] }, { toolMode: true }, { toolMode: true, toolContextOnly: true }, { toolMode: true, prepared: [] }]) {
+      const response = await worker(new Request('https://ui.example/__akun/ai/chat', { method: 'POST', body: JSON.stringify({ target: 'https://api.example', token: 'anything', question: 'Halo', ...extra }) }), env, () => { throw new Error('assets'); });
+      assert.ok(response.status >= 400, JSON.stringify(extra));
+    }
+    assert.equal(provider, 0);
+  } finally { globalThis.fetch = original; }
+});
+
+test('pages carry browser protection and only our own inline scripts may run', async () => {
+  const page = '<html><!--AKUN_RUNTIME--><script>x()</script><script type="module" src="/a.js"></script></html>';
+  const response = await worker(new Request('https://ui.example/'), {}, async () => new Response(page, { headers: { 'Content-Type': 'text/html' } }));
+  const policy = response.headers.get('content-security-policy');
+  const nonce = policy.match(/script-src 'self' 'nonce-([\w-]+)'/)[1];
+  assert.match(policy, /frame-ancestors 'none'/);
+  assert.equal((await response.text()).split(`<script nonce="${nonce}"`).length, 4);
+  assert.equal(response.headers.get('x-frame-options'), 'DENY');
+  const file = await worker(new Request('https://ui.example/a.js'), {}, async () => new Response('1', { headers: { 'Content-Type': 'text/javascript', 'Access-Control-Allow-Origin': '*' } }));
+  assert.equal(file.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(file.headers.get('access-control-allow-origin'), null);
+  assert.match(file.headers.get('strict-transport-security'), /max-age/);
 });

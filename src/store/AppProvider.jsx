@@ -148,14 +148,19 @@ export function AppProvider({ children }) {
     (message, tone = "success") => setNotice({ message, tone, id: Date.now() }),
     [],
   );
-  const logout = useCallback(() => {
-    updateSession({ token: "", loginAt: "", selectedAkun: "" });
-    tabs.dispatch({ type: "reset" });
-    setLogs([]);
-    setLastReplay(null);
-    setToolPermissionState({ session: "", scopes: [] });
-    setChatState({ session: "", messages: [], history: [] });
-  }, [tabs.dispatch]);
+  // `endSession` also ends the session on the server, for a user who leaves.
+  const logout = useCallback(
+    (endSession = false) => {
+      if (endSession === true) API.logout();
+      updateSession({ token: "", loginAt: "", selectedAkun: "" });
+      tabs.dispatch({ type: "reset" });
+      setLogs([]);
+      setLastReplay(null);
+      setToolPermissionState({ session: "", scopes: [] });
+      setChatState({ session: "", messages: [], history: [] });
+    },
+    [tabs.dispatch],
+  );
   useEffect(
     () =>
       API.onSessionExpired(() => {

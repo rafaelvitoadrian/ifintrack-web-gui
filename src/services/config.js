@@ -35,6 +35,7 @@ export const CFG = {
 
   /* ---------- Path API ---------- */
   paths: {
+    logout: "/api/v1/user/logout",
     akunList: "/api/v1/akunkeuangan",
     akunById: (id) => `/api/v1/akunkeuangan/${encodeURIComponent(id)}`,
     akunTest: "/api/v1/akunkeuangan/test",
@@ -42,6 +43,7 @@ export const CFG = {
     categoryDetail: "/api/v1/category/detail",
     categoryBase: "/api/v1/category",
     transaksiList: "/api/v1/transaksikeuangan/lists",
+    transaksiReport: "/api/v1/transaksikeuangan/report",
     transaksiDetail: "/api/v1/transaksikeuangan/detail",
     transaksiBase: "/api/v1/transaksikeuangan",
     integrationReplay: "/api/v1/integration",

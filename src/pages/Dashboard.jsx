@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useApp } from "../store/AppProvider.jsx";
-import { useAccountData } from "../hooks/useAccountData.js";
+import { useOverview } from "../hooks/useAccountData.js";
 import { useTransactionEditor } from "../hooks/useTransactionEditor.js";
 import { fmtMoney } from "../utils/format.js";
 import { buildOverview, dateKey } from "../utils/overview.js";
@@ -18,16 +18,13 @@ import { CashflowChart, ExpenseDonut } from "../components/OverviewCharts.jsx";
 export default function Dashboard() {
   const { account, accounts, session, go, selectAccount, refresh, canRoute } =
     useApp();
-  const resource = useAccountData();
-  const edit = useTransactionEditor(resource);
   const [days, setDays] = useState(30);
   const [end, setEnd] = useState(dateKey(new Date()));
-  const {
-    transactions = [],
-    categories = [],
-    categoryError,
-  } = resource.data || {};
-  const model = buildOverview(transactions, categories, end, days);
+  const resource = useOverview(end, days);
+  const edit = useTransactionEditor(resource);
+  const { categoryError } = resource;
+  const { categories = [] } = resource.data || {};
+  const model = resource.data?.model ?? buildOverview([], [], end, days);
   const name = session.identity?.split("@")[0] || "teman";
   const period = `${new Date(model.from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" })} – ${new Date(end + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`;
   const retention = model.income > 0 ? (model.net / model.income) * 100 : null;

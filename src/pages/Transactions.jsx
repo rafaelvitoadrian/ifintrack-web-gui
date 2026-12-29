@@ -3,7 +3,7 @@ import { Icon } from "../components/Icon.jsx";
 import { API } from "../services/api.js";
 import { CFG } from "../services/config.js";
 import { useApp } from "../store/AppProvider.jsx";
-import { useAccountData } from "../hooks/useAccountData.js";
+import { useSettled, useTransactionPage } from "../hooks/useAccountData.js";
 import { fmtMoney, fmtDateTime } from "../utils/format.js";
 import { useTransactionEditor } from "../hooks/useTransactionEditor.js";
 import {
@@ -13,6 +13,7 @@ import {
   Money,
   Notice,
   PageHeader,
+  Pager,
   Panel,
   Resource,
   useDialogs,
@@ -71,35 +72,51 @@ export function transactionColumns(categories = [], action) {
 }
 export default function Transactions() {
   const { account, tabs, notify, can } = useApp();
-  const resource = useAccountData();
   const dialogs = useDialogs();
   const [query, setQuery] = useState(tabs.active.params?.query || "");
   const [direction, setDirection] = useState("");
   const [order, setOrder] = useState("newest");
-  const [limit, setLimit] = useState(100);
+  const [page, setPage] = useState(1);
+  const search = useSettled(query.trim());
+  const resource = useTransactionPage({
+    page,
+    search,
+    jenis: direction,
+    sort_order: order === "newest" ? "desc" : "asc",
+  });
   const handledDetail = useRef(null);
   useEffect(() => {
     if (tabs.active.params?.query != null) {
       setQuery(tabs.active.params.query);
-      setLimit(100);
+      setPage(1);
     }
   }, [tabs.active.params?.query]);
   const {
-    transactions = [],
+    rows = [],
+    total = 0,
+    pages = 0,
+    income = 0,
+    expense = 0,
     categories = [],
-    categoryError,
   } = resource.data || {};
+  const { categoryError } = resource;
+  // The last page can disappear after a filter or a deletion.
+  useEffect(() => {
+    if (resource.data && !resource.updating && page > Math.max(pages, 1))
+      setPage(Math.max(pages, 1));
+  }, [resource.data, resource.updating, page, pages]);
   const edit = useTransactionEditor(resource);
   async function detail(row) {
     let record = row;
     let warning = "";
     try {
       record = (await API.getTransaksi(account.id, row.id)) || row;
-    } catch {
+    } catch (error) {
+      if (!row.name) return notify(error.message, "danger");
       warning = "Detail gagal dimuat; menampilkan data daftar.";
     }
     dialogs.open({
-      title: `Detail transaksi ${CFG.development ? `#${row.id}` : row.name}`,
+      title: `Detail transaksi ${CFG.development ? `#${row.id}` : record.name}`,
       render: (close) => (
         <div className="stack">
           {warning && <Notice tone="warn">{warning}</Notice>}
@@ -150,39 +167,9 @@ export default function Transactions() {
     const id = tabs.active.params?.detailId;
     if (id && resource.data && handledDetail.current !== id) {
       handledDetail.current = id;
-      const row = transactions.find((item) => Number(item.id) === Number(id));
-      if (row) detail(row);
+      detail(rows.find((item) => Number(item.id) === Number(id)) || { id });
     }
   }, [resource.data, tabs.active.params?.detailId]);
-  const rows = transactions
-    .filter(
-      (row) =>
-        (!direction || String(row.jenis) === direction) &&
-        [
-          row.name,
-          row.description,
-          row.internalreference,
-          row.externalreference,
-          row.nominal,
-          row.category?.category_name,
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-    )
-    .sort(
-      (a, b) =>
-        (order === "newest" ? -1 : 1) *
-        String(a.transactionDate || "").localeCompare(
-          String(b.transactionDate || ""),
-        ),
-    );
-  const income = rows
-    .filter((row) => Number(row.jenis) === 1)
-    .reduce((sum, row) => sum + Number(row.nominal || 0), 0);
-  const expense = rows
-    .filter((row) => Number(row.jenis) === 2)
-    .reduce((sum, row) => sum + Number(row.nominal || 0), 0);
   return (
     <>
       <PageHeader
@@ -225,7 +212,7 @@ export default function Transactions() {
         className="entry-list"
         actions={
           <span className="result-count" role="status">
-            {rows.length} dari {transactions.length} transaksi
+            {total.toLocaleString("id-ID")} transaksi
           </span>
         }
       >
@@ -237,7 +224,7 @@ export default function Transactions() {
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
-              setLimit(100);
+              setPage(1);
             }}
           />
           <select
@@ -245,7 +232,7 @@ export default function Transactions() {
             value={direction}
             onChange={(event) => {
               setDirection(event.target.value);
-              setLimit(100);
+              setPage(1);
             }}
           >
             <option value="">Semua jenis</option>
@@ -258,7 +245,10 @@ export default function Transactions() {
           <select
             aria-label="Urutan transaksi"
             value={order}
-            onChange={(e) => setOrder(e.target.value)}
+            onChange={(event) => {
+              setOrder(event.target.value);
+              setPage(1);
+            }}
           >
             <option value="newest">Terbaru dahulu</option>
             <option value="oldest">Terlama dahulu</option>
@@ -268,7 +258,7 @@ export default function Transactions() {
               onClick={() => {
                 setDirection("");
                 setQuery("");
-                setLimit(100);
+                setPage(1);
               }}
             >
               Hapus filter
@@ -284,11 +274,11 @@ export default function Transactions() {
           <DataTable
             caption="Daftar transaksi"
             empty={
-              transactions.length
+              query || direction
                 ? "Tidak ada transaksi yang cocok. Coba ubah filter."
                 : "Belum ada transaksi di kantong ini."
             }
-            rows={rows.slice(0, limit)}
+            rows={rows}
             columns={transactionColumns(categories, (row) => (
               <div className="actions">
                 <Button onClick={() => detail(row)}>Detail</Button>
@@ -302,17 +292,12 @@ export default function Transactions() {
               </div>
             ))}
           />
-          {rows.length > limit && (
-            <div className="panel-body">
-              <Button onClick={() => setLimit((value) => value + 100)}>
-                Tampilkan {Math.min(100, rows.length - limit)} lagi
-              </Button>
-              <span>
-                {" "}
-                {limit} dari {rows.length}
-              </span>
-            </div>
-          )}
+          <Pager
+            page={page}
+            pages={pages}
+            onPage={setPage}
+            busy={resource.updating}
+          />
         </Resource>
       </Panel>
     </>

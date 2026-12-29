@@ -1,4 +1,4 @@
-import { defaultApi, productionAgent } from "../src/services/backend.js";
+import { defaultApi, productionAgent, productionApi } from "../src/services/backend.js";
 import { Readable } from "node:stream";
 import { Buffer } from "node:buffer";
 import ai from "../server/ai.js";
@@ -16,6 +16,21 @@ export function targetUrl(raw) {
   return url.href.replace(/\/+$/, "");
 }
 
+/** Backends this site may contact. Any other address would make it an open proxy. */
+export function allowedHosts(env) {
+  const configured = [productionApi, defaultApi(env.AKUN_API_HOST), env.AKUN_DAILY_SCHEDULE_HOST, ...String(env.AKUN_ALLOWED_BACKENDS || '').split(',')];
+  return [...new Set(configured.flatMap((raw) => {
+    try { return [targetUrl(raw)]; } catch { return []; }
+  }))];
+}
+
+function allowedTarget(raw, env) {
+  const target = targetUrl(raw);
+  if (!allowedHosts(env).includes(target))
+    throw Object.assign(new Error('Server ini tidak diizinkan. Gunakan alamat server bawaan atau hubungi pengelola.'), { status: 403 });
+  return target;
+}
+
 function aiConfig(env) {
   const values = Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith("ai.")));
   for (const [key, value] of Object.entries(env)) {
@@ -29,8 +44,12 @@ function aiConfig(env) {
 }
 
 async function aiRequest(request, url, env) {
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
   const cfg = aiConfig(env);
   if (url.pathname === '/__akun/ai/mcp') {
+    try { allowedTarget(request.headers.get('x-akun-target'), env); }
+    catch (error) { return json({ error: error.message }, error.status || 400); }
     const reader = request.body?.getReader();
     const chunks = []; let size = 0;
     if (reader) while (true) {
@@ -71,8 +90,8 @@ async function aiRequest(request, url, env) {
     sendJson: (_res, status, data) => { response = json(data, status); },
   };
   if (url.pathname === '/__akun/ai/config' && request.method === 'GET') {
-    ai.handleConfig({}, {}, ctx);
-    return response;
+    // Public endpoint: say what works, not where the provider is.
+    return json({ enabled: cfg.enabled, vision: { enabled: ai.visionReady(cfg) }, active: { ready: ai.activeProvider(cfg).ready } });
   }
   if (url.pathname !== '/__akun/ai/chat' || request.method !== 'POST') return json({ error: 'Not found' }, 404);
   const startedAt = Date.now();
@@ -98,7 +117,8 @@ async function aiRequest(request, url, env) {
   const body = Buffer.concat(chunks);
   try {
     const parsed = JSON.parse(body.toString() || '{}');
-    parsed.target = targetUrl(parsed.target);
+    // The backend verifies the login token before the AI key is used, so only a trusted one may do it.
+    parsed.target = allowedTarget(parsed.target, env);
     const req = Readable.from([Buffer.from(JSON.stringify(parsed))]);
     await ai.handleChat(req, {}, url, ctx);
     response ||= json({ error: 'Gateway AI gagal.' }, 502);
@@ -107,7 +127,7 @@ async function aiRequest(request, url, env) {
     });
     return response;
   } catch (error) {
-    response = json({ error: error.message }, 400);
+    response = json({ error: error.message }, error.status || 400);
     ctx.log('chat.rejected', {
       status: response.status, durationMs: Date.now() - startedAt,
     });
@@ -160,6 +180,21 @@ async function agentRequest(request, url, env) {
   } catch { return json({ error: 'Asisten belum dapat dihubungi. Gunakan chat lama.' }, 502); }
 }
 
+/** Browser protection for every page and file; `nonce` allows only our own inline scripts. */
+function protect(headers, nonce) {
+  headers.delete('Access-Control-Allow-Origin');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('X-Frame-Options', 'DENY');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  headers.set('Strict-Transport-Security', 'max-age=31536000');
+  if (nonce) headers.set('Content-Security-Policy', [
+    "default-src 'self'", `script-src 'self' 'nonce-${nonce}'`, "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:", "font-src 'self' data:", "connect-src 'self'",
+    "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+  ].join('; '));
+  return headers;
+}
+
 export async function handleRequest(request, env, assets) {
   const url = new URL(request.url);
   if (url.pathname.startsWith('/__akun/agent/')) return agentRequest(request, url, env);
@@ -169,8 +204,8 @@ export async function handleRequest(request, env, assets) {
     const origin = request.headers.get('Origin');
     if (origin && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
     let target;
-    try { target = targetUrl(request.headers.get('x-akun-target') || (env.AKUN_API_HOST && defaultApi(env.AKUN_API_HOST))); }
-    catch (error) { return json({ error: error.message }, 400); }
+    try { target = allowedTarget(request.headers.get('x-akun-target') || (env.AKUN_API_HOST && defaultApi(env.AKUN_API_HOST)), env); }
+    catch (error) { return json({ error: error.message }, error.status || 400); }
     const headers = new Headers(request.headers);
     for (const key of ['host', 'cookie', 'origin', 'referer', 'x-akun-target', 'connection', 'content-length']) headers.delete(key);
     // Ngrok free tunnels show an interstitial HTML warning unless this header
@@ -191,11 +226,14 @@ export async function handleRequest(request, env, assets) {
     } catch { return json({ error: 'Backend tidak dapat dijangkau dari Cloudflare. Gunakan alamat publik atau Cloudflare Tunnel.' }, 502); }
   }
   const response = await assets(request);
-  if (!response.headers.get('Content-Type')?.includes('text/html')) return response;
-  const runtime = { mode: 'proxy', appMode: env.AKUN_APP_MODE === 'development' ? 'development' : 'production', proxyPrefix: '/__akun', proxyTargetHeader: 'x-akun-target', defaultHost: defaultApi(env.AKUN_API_HOST), dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || '', ai: { enabled: aiConfig(env).enabled, prefix: '/__akun/ai', agentEnabled: agentReady(env) } };
+  if (!response.headers.get('Content-Type')?.includes('text/html'))
+    return new Response(response.body, { status: response.status, headers: protect(new Headers(response.headers)) });
+  const runtime = { mode: 'proxy', appMode: env.AKUN_APP_MODE === 'development' ? 'development' : 'production', proxyPrefix: '/__akun', proxyTargetHeader: 'x-akun-target', defaultHost: defaultApi(env.AKUN_API_HOST), allowedHosts: allowedHosts(env), dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || '', ai: { enabled: aiConfig(env).enabled, prefix: '/__akun/ai', agentEnabled: agentReady(env) } };
+  const nonce = crypto.randomUUID();
   const script = '<script>window.__AKUN_RUNTIME__=' + JSON.stringify(runtime).replaceAll('<', '\\u003c') + ';</script>';
-  const html = (await response.text()).replace('<!--AKUN_RUNTIME-->', script);
-  const headers = new Headers(response.headers);
+  const html = (await response.text()).replace('<!--AKUN_RUNTIME-->', script)
+    .replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`);
+  const headers = protect(new Headers(response.headers), nonce);
   headers.delete('Content-Length');
   headers.delete('ETag');
   headers.set('Cache-Control', 'no-store');

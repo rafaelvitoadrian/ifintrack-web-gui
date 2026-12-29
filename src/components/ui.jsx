@@ -96,6 +96,23 @@ export function Resource({ resource, children }) {
     return <ErrorBox error={resource.error} retry={resource.reload} />;
   return children;
 }
+/** Previous / next for lists the server splits into pages. */
+export function Pager({ page, pages, onPage, busy }) {
+  if (pages <= 1) return null;
+  return (
+    <nav className="pager" aria-label="Halaman daftar">
+      <Button disabled={page <= 1 || busy} onClick={() => onPage(page - 1)}>
+        Sebelumnya
+      </Button>
+      <span role="status">
+        Halaman {page} dari {pages}
+      </span>
+      <Button disabled={page >= pages || busy} onClick={() => onPage(page + 1)}>
+        Berikutnya
+      </Button>
+    </nav>
+  );
+}
 export function Empty({ children = "Belum ada data." }) {
   return (
     <div className="empty">

@@ -4,7 +4,7 @@ import {
   agentFetch,
   readAgentResponse,
 } from "../src/services/finance-agent.js";
-import { handleRequest } from "../cloudflare/worker.js";
+import { handleRequest } from "./worker.mjs";
 
 test("agent history uses only same-origin transport and per-request session headers", async (t) => {
   const original = globalThis.fetch;

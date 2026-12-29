@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import ai from "../server/ai.js";
-import { handleRequest } from "../cloudflare/worker.js";
+import { handleRequest } from "./worker.mjs";
 import { askAI, readAIResponse } from "../src/services/ai.js";
 import { API } from "../src/services/api.js";
 import { updateSession } from "../src/store/session.js";

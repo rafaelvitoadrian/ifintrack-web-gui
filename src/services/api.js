@@ -15,6 +15,7 @@ import {
   normalizeCategoryDto,
   normalizeTransactionDto,
 } from "../utils/dto.js";
+import { pageLocally } from "../utils/transactions.js";
 const runtime = globalThis.window?.__AKUN_RUNTIME__ || {};
 /*
  * api.js - HTTP client untuk akunkeuangan-service-v2.
@@ -760,6 +761,10 @@ const API = {
     return { token, authorization: res.headers.get("authorization") };
   },
 
+  /** Ends this user's sessions on the server. Best effort: older servers lack it. */
+  logout: () =>
+    request("POST", CFG.paths.logout, { timeout: 8000 }).catch(() => {}),
+
   async ping(host) {
     const result = await API.health(host);
     return { ...result, reachable: true, note: "API dan database siap." };
@@ -884,6 +889,31 @@ const API = {
       CFG.paths.transaksiList,
       Object.assign({ query: { idAkun } }, opts),
     ).then((r) => rowsOf(r.data).map(normalizeTransactionDto).filter(Boolean)),
+  /**
+   * Satu halaman transaksi beserta total semua baris yang cocok. Server yang
+   * belum mengenal pagination mengirim semua data, lalu disaring di sini.
+   */
+  async pageTransaksi(idAkun, query = {}, opts) {
+    const res = await get(CFG.paths.transaksiList, {
+      ...opts,
+      query: { page: 1, limit: 50, ...query, idAkun },
+    });
+    const rows = rowsOf(res.data).map(normalizeTransactionDto).filter(Boolean);
+    const { pagination, summary } = res.data || {};
+    if (!pagination) return pageLocally(rows, query);
+    return {
+      rows,
+      total: num(pagination.total),
+      pages: num(pagination.total_pages),
+      income: num(summary?.income),
+      expense: num(summary?.expense),
+    };
+  },
+  laporanTransaksi: (idAkun, range, opts) =>
+    get(CFG.paths.transaksiReport, {
+      ...opts,
+      query: { ...range, idAkun },
+    }).then((r) => r.data?.data),
   getTransaksi: (idAkun, idTk, opts) =>
     get(
       CFG.paths.transaksiDetail,
