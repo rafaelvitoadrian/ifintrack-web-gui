@@ -34,8 +34,14 @@ test("audit search preserves every required blank param, enum lists, offset date
   ])
     assert.ok(query.has(name), `Missing ${name}`);
   assert.equal(query.get("participantMainId"), "");
-  assert.equal(query.getAll("eventType").length, 5);
-  assert.equal(query.getAll("entryName").length, 9);
+  // One value per name: the Rust service reads only the last of repeated ones.
+  for (const [name, count] of [
+    ["eventType", 5],
+    ["entryName", 9],
+  ]) {
+    assert.equal(query.getAll(name).length, 1);
+    assert.equal(query.get(name).split(",").length, count);
+  }
   assert.equal(query.get("limit"), "100");
   const filtered = auditEventsQuery({
     eventId: " id ",
@@ -44,7 +50,7 @@ test("audit search preserves every required blank param, enum lists, offset date
     from: "2026-10-21T08:00:00+07:00",
     to: "2026-10-21T09:00:00+07:00",
     eventTypes: ["WEB_REQUEST"],
-    entryNames: ["CREATED"],
+    entryNames: ["CREATED", "DELETED"],
     limit: 10,
   });
   assert.equal(filtered.get("eventId"), "id");
@@ -52,7 +58,7 @@ test("audit search preserves every required blank param, enum lists, offset date
   assert.equal(filtered.get("participantMainId"), "AKN/VITO");
   assert.equal(filtered.get("from"), "2026-10-21T01:00:00.000Z");
   assert.deepEqual(filtered.getAll("eventType"), ["WEB_REQUEST"]);
-  assert.deepEqual(filtered.getAll("entryName"), ["CREATED"]);
+  assert.deepEqual(filtered.getAll("entryName"), ["CREATED,DELETED"]);
   assert.throws(() => auditEventsQuery({ from: "bad-date" }), /Tanggal/);
   assert.throws(
     () => auditEventsQuery({ from: "2026-10-22", to: "2026-10-21" }),
@@ -124,7 +130,7 @@ test("audit HTTP wrappers preserve empty query values and redact request logger 
       host: "http://localhost:9090",
     });
     assert.equal(calls[0].searchParams.has("participantMainId"), true);
-    assert.equal(calls[0].searchParams.getAll("eventType").length, 5);
+    assert.equal(calls[0].searchParams.get("eventType").split(",").length, 5);
     await API.eventEntries("id");
     assert.equal(calls[1].searchParams.get("limit"), "1000");
     assert.equal(JSON.stringify(logs).includes("secret-fixture"), false);

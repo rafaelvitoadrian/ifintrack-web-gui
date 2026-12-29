@@ -1,4 +1,4 @@
-import { defaultApi } from "../src/services/backend.js";
+import { defaultApi, productionAgent } from "../src/services/backend.js";
 import { Readable } from "node:stream";
 import { Buffer } from "node:buffer";
 import ai from "../server/ai.js";
@@ -115,12 +115,54 @@ async function aiRequest(request, url, env) {
   }
 }
 
+/** Tebby's address, set only by the site's owner; null means the FINANCE_AGENT Worker. */
+function agentOrigin(env) {
+  const raw = String(env.AKUN_AGENT_PROXY || '').trim() || productionAgent;
+  if (raw === 'binding') return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol === 'https:' && !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash) return url.origin;
+  } catch { /* Reported by the caller. */ }
+  return '';
+}
+
+/** True when chat has somewhere to go: a self-hosted address or the Worker. */
+function agentReady(env) {
+  if (env.AKUN_MASTRA_ENABLED !== 'true') return false;
+  const origin = agentOrigin(env);
+  return origin === null ? typeof env.FINANCE_AGENT?.fetch === 'function' : origin !== '';
+}
+
+async function agentRequest(request, url, env) {
+  if (!agentReady(env)) return json({ error: 'Asisten baru belum diaktifkan. Gunakan chat lama.' }, 503);
+  const target = agentOrigin(env);
+  if (target === null) return env.FINANCE_AGENT.fetch(request);
+  // The other server cannot see that this is the same site, so check it here.
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
+  const headers = new Headers();
+  for (const key of ['accept', 'authorization', 'content-type', 'x-akun-target', 'x-file-name']) {
+    const value = request.headers.get(key);
+    if (value != null) headers.set(key, value);
+  }
+  try {
+    const upstream = await fetch(target + url.pathname + url.search, {
+      method: request.method, headers,
+      body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
+      // Never follow a redirect with the user's token; stop when the user does.
+      redirect: 'manual', signal: request.signal,
+    });
+    if (upstream.status >= 300 && upstream.status < 400) return json({ error: 'Alamat asisten mengarahkan ke URL lain.' }, 502);
+    const responseHeaders = new Headers(upstream.headers);
+    responseHeaders.delete('set-cookie');
+    responseHeaders.set('Cache-Control', 'no-store');
+    return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+  } catch { return json({ error: 'Asisten belum dapat dihubungi. Gunakan chat lama.' }, 502); }
+}
+
 export async function handleRequest(request, env, assets) {
   const url = new URL(request.url);
-  if (url.pathname.startsWith('/__akun/agent/')) {
-    if (env.AKUN_MASTRA_ENABLED !== 'true' || typeof env.FINANCE_AGENT?.fetch !== 'function') return json({ error: 'Asisten baru belum diaktifkan. Gunakan chat lama.' }, 503);
-    return env.FINANCE_AGENT.fetch(request);
-  }
+  if (url.pathname.startsWith('/__akun/agent/')) return agentRequest(request, url, env);
   if (url.pathname === '/__ping') return json({ ui: 'up', mode: 'proxy' });
   if (url.pathname.startsWith('/__akun/ai/')) return aiRequest(request, url, env);
   if (url.pathname.startsWith('/__akun/')) {
@@ -150,7 +192,7 @@ export async function handleRequest(request, env, assets) {
   }
   const response = await assets(request);
   if (!response.headers.get('Content-Type')?.includes('text/html')) return response;
-  const runtime = { mode: 'proxy', appMode: env.AKUN_APP_MODE === 'development' ? 'development' : 'production', proxyPrefix: '/__akun', proxyTargetHeader: 'x-akun-target', defaultHost: defaultApi(env.AKUN_API_HOST), dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || '', ai: { enabled: aiConfig(env).enabled, prefix: '/__akun/ai', agentEnabled: env.AKUN_MASTRA_ENABLED === 'true' && typeof env.FINANCE_AGENT?.fetch === 'function' } };
+  const runtime = { mode: 'proxy', appMode: env.AKUN_APP_MODE === 'development' ? 'development' : 'production', proxyPrefix: '/__akun', proxyTargetHeader: 'x-akun-target', defaultHost: defaultApi(env.AKUN_API_HOST), dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || '', ai: { enabled: aiConfig(env).enabled, prefix: '/__akun/ai', agentEnabled: agentReady(env) } };
   const script = '<script>window.__AKUN_RUNTIME__=' + JSON.stringify(runtime).replaceAll('<', '\\u003c') + ';</script>';
   const html = (await response.text()).replace('<!--AKUN_RUNTIME-->', script);
   const headers = new Headers(response.headers);
