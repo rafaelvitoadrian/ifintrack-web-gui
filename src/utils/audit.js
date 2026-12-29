@@ -55,6 +55,8 @@ export function auditEventsQuery(filter = {}, metadata = {}) {
   });
   // All controller params are required. Blank enums can turn into an empty IN
   // filter, so an unselected multi-filter sends the complete backend enum list.
+  // Comma-separated: the Rust service keeps only the last of repeated
+  // parameters, and the Java service splits one value on commas as well.
   for (const [key, selected, available] of [
     ["eventType", filter.eventTypes, metadata.eventTypes || AUDIT_TYPES],
     ["entryName", filter.entryNames, metadata.entryNames || AUDIT_ENTRY_NAMES],
@@ -63,7 +65,7 @@ export function auditEventsQuery(filter = {}, metadata = {}) {
     const values = selected?.length ? selected : options;
     if (values.some((value) => !options.includes(value)))
       throw new Error("Pilihan filter audit tidak tersedia di server.");
-    values.forEach((value) => params.append(key, value));
+    params.set(key, values.join(","));
   }
   return params;
 }

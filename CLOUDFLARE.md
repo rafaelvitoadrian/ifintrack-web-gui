@@ -3,10 +3,11 @@
 ## Konfigurasi produksi
 
 - Frontend di https://fintrack-new-gen.pages.dev menggunakan Pages Functions. Setel `AKUN_API_HOST` ke `https://api-ifintrack.rafaelvito.online`. Alamat ini juga menjadi nilai awal jika variabel kosong atau masih menunjuk ke LAN lama.
-- Aktifkan `AKUN_MASTRA_ENABLED=true` dan hubungkan binding `FINANCE_AGENT` ke Worker `akunkeuangan-finance-agent`. Daftar `AGENT_ALLOWED_BACKENDS` di Worker harus mencakup origin API yang dipilih saat login.
+- Aktifkan `AKUN_MASTRA_ENABLED=true`. Tebby memakai server sendiri di `https://ai-ifintrack.rafaelvito.online`. Untuk alamat HTTPS lain, isi `AKUN_AGENT_PROXY`. Untuk kembali ke Worker Cloudflare `akunkeuangan-finance-agent`, isi `AKUN_AGENT_PROXY=binding` dan pertahankan binding `FINANCE_AGENT`. Riwayat chat kedua server terpisah.
+- Daftar `AGENT_ALLOWED_BACKENDS` di server Tebby harus mencakup origin API yang dipilih saat login. Permintaan diteruskan dari server situs, jadi `AGENT_ALLOWED_ORIGINS` tidak perlu diisi.
 - Cek `/__ping`, `/__akun/agent/config`, dan `/__akun/health/ready` dengan header `x-akun-target` berisi origin API. Endpoint terakhir mengembalikan status UP jika PostgreSQL siap.
 - Setelah pergantian server atau kredensial, pengguna perlu masuk kembali. Periksa hak akses AkunKeuangan, Category, Transaction dan AI Chatbot di database. UserAccount saja tidak mengaktifkan menu keuangan.
-- Gunakan `APP_UTC_OFFSET_MINUTES=420` di backend untuk waktu transaksi WIB. Pencarian audit Rust memerlukan Event ID.
+- Gunakan `APP_UTC_OFFSET_MINUTES=420` di backend untuk waktu transaksi WIB. Audit Trail menampilkan semua filter dan daftar event dari API Rust. Menunya muncul dengan izin AuditTrail; datanya hanya dibuka untuk UserAccount tingkat Approve.
 - Unggah lampiran Tebby hanya setelah pengguna menekan tombol kirim. PDF harus berisi teks. Kirim halaman pindai dalam format JPG atau PNG. Setiap usulan perubahan memerlukan persetujuan pengguna.
 
 ## Catatan historis deployment sebelumnya

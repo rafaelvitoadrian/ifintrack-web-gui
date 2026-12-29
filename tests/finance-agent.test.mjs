@@ -88,6 +88,7 @@ test("Pages agent route forwards to explicit service binding and never the arbit
     request,
     {
       AKUN_MASTRA_ENABLED: "true",
+      AKUN_AGENT_PROXY: "binding",
       FINANCE_AGENT: {
         fetch: async (incoming) => {
           received = incoming;
@@ -104,8 +105,12 @@ test("Pages agent route forwards to explicit service binding and never the arbit
   assert.equal(received.headers.get("Authorization"), "Bearer fixture-token");
   for (const env of [
     {},
-    { AKUN_MASTRA_ENABLED: "true" },
-    { AKUN_MASTRA_ENABLED: "true", FINANCE_AGENT: {} },
+    { AKUN_MASTRA_ENABLED: "true", AKUN_AGENT_PROXY: "binding" },
+    {
+      AKUN_MASTRA_ENABLED: "true",
+      AKUN_AGENT_PROXY: "binding",
+      FINANCE_AGENT: {},
+    },
     {
       AKUN_MASTRA_ENABLED: "false",
       FINANCE_AGENT: {
@@ -131,7 +136,11 @@ test("Pages announces agent mode only with an enabled and usable binding", async
   for (const binding of [undefined, {}, { fetch() {} }]) {
     const response = await handleRequest(
       new Request("https://fintrack-new-gen.pages.dev/"),
-      { AKUN_MASTRA_ENABLED: "true", FINANCE_AGENT: binding },
+      {
+        AKUN_MASTRA_ENABLED: "true",
+        AKUN_AGENT_PROXY: "binding",
+        FINANCE_AGENT: binding,
+      },
       assets,
     );
     const html = await response.text();
@@ -140,4 +149,87 @@ test("Pages announces agent mode only with an enabled and usable binding", async
       typeof binding?.fetch === "function",
     );
   }
+});
+
+test("Pages sends chat to the owner's own Tebby address without cookies or foreign origins", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return new Response("data: hi\n\n", {
+      headers: { "Content-Type": "text/event-stream", "Set-Cookie": "a=b" },
+    });
+  };
+  const env = {
+    AKUN_MASTRA_ENABLED: "true",
+    AKUN_AGENT_PROXY: "https://tebby.example/",
+    FINANCE_AGENT: {
+      fetch() {
+        throw new Error("Must use the configured address");
+      },
+    },
+  };
+  const ask = (headers = {}, environment = env) =>
+    handleRequest(
+      new Request("https://fintrack.example/__akun/agent/chat?x=1", {
+        method: "POST",
+        body: "{}",
+        headers: {
+          Authorization: "Bearer fixture-token",
+          "x-akun-target": "https://finance.example",
+          "x-other": "private",
+          Cookie: "session=private",
+          ...headers,
+        },
+      }),
+      environment,
+      () => {
+        throw new Error("Must not serve assets");
+      },
+    );
+  const response = await ask({ Origin: "https://fintrack.example" });
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "data: hi\n\n");
+  assert.equal(response.headers.get("set-cookie"), null);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(calls[0].url, "https://tebby.example/__akun/agent/chat?x=1");
+  assert.equal(calls[0].options.redirect, "manual");
+  assert.deepEqual([...calls[0].options.headers.keys()].sort(), [
+    "authorization",
+    "content-type",
+    "x-akun-target",
+  ]);
+  assert.equal((await ask({ Origin: "https://evil.example" })).status, 403);
+  await ask({}, { AKUN_MASTRA_ENABLED: "true" });
+  assert.equal(
+    calls.pop().url,
+    "https://ai-ifintrack.rafaelvito.online/__akun/agent/chat?x=1",
+  );
+  for (const address of [
+    "http://tebby.example",
+    "https://user:pw@tebby.example",
+    "https://tebby.example/path",
+    "tebby",
+  ])
+    assert.equal(
+      (await ask({}, { ...env, AKUN_AGENT_PROXY: address })).status,
+      503,
+      address,
+    );
+  assert.equal(calls.length, 1);
+  globalThis.fetch = async () =>
+    new Response(null, {
+      status: 302,
+      headers: { Location: "https://x.example" },
+    });
+  assert.equal((await ask()).status, 502);
+  globalThis.fetch = async () => {
+    throw new TypeError("private failure");
+  };
+  const down = await ask();
+  assert.equal(down.status, 502);
+  assert.match((await down.json()).error, /chat lama/);
 });

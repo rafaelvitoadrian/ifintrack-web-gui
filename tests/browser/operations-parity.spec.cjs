@@ -133,7 +133,10 @@ async function fixture(
     if (endpoint === "/event/events") {
       if (++counts.search <= searchFail)
         return json({ error: "Audit search fixture unavailable" }, 503);
-      const types = url.searchParams.getAll("eventType");
+      // Like the Rust service: the last value wins and is split on commas.
+      const types = (url.searchParams.getAll("eventType").at(-1) || "")
+        .split(",")
+        .filter(Boolean);
       return json(
         auditEvents.filter(
           (row) =>
@@ -269,7 +272,7 @@ test("audit parity loads backend metadata, selects actual events and redacts ent
   ])
     expect(query.has(key), key).toBe(true);
   expect(query.get("eventId")).toBe("");
-  expect(query.getAll("entryName")).toHaveLength(9);
+  expect(query.get("entryName").split(",")).toHaveLength(9);
   expect(query.get("limit")).toBe("10");
   await expect(
     entryTable(page).getByRole("cell", { name: /\.0733026$/ }),
@@ -490,17 +493,50 @@ test("narrow operations keep multi-filters visible, audit details and timeline w
   expect(state.requests.every((row) => row.method === "GET")).toBe(true);
 });
 
-test("Rust audit only calls evententries and displays the requested event", async ({
+test("audit on the production API has every filter and shows the event list", async ({
   page,
 }) => {
   const { requests, errors } = await fixture(page, { rust: true });
+  for (const label of [
+    "From",
+    "To",
+    "User",
+    "Event name",
+    "Participant",
+    "Business ID",
+    "Entity type",
+    "Event ID",
+    "Limit",
+  ])
+    await expect(page.getByLabel(label, { exact: true }).first()).toBeVisible();
+  for (const name of ["Event type", "Entry name"])
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(auditTable(page).locator("tbody tr")).toHaveCount(2);
+  for (const column of ["Type", "Name", "Timestamp", "User", "Participant"])
+    await expect(
+      auditTable(page).getByRole("columnheader", { name: column }),
+    ).toBeVisible();
+  await auditTable(page)
+    .getByRole("button", { name: "Import portfolio", exact: true })
+    .click();
+  await expect(entryTable(page)).toContainText("Portfolio Import");
+  for (const column of [
+    "Name",
+    "Timestamp",
+    "Business ID",
+    "Entity type",
+    "Version",
+    "Data",
+  ])
+    await expect(
+      entryTable(page).getByRole("columnheader", { name: column }),
+    ).toBeVisible();
   await page.getByLabel("Event ID", { exact: true }).fill("audit-b");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(
-    page.getByText("Portfolio Import", { exact: true }),
-  ).toBeVisible();
+  await expect(auditTable(page).locator("tbody tr")).toHaveCount(1);
   expect(
-    requests.filter((r) => r.path.startsWith("/event/")).map((r) => r.path),
-  ).toEqual(["/event/evententries"]);
+    requests.filter((row) => row.path === "/event/events").length,
+  ).toBeGreaterThan(1);
   expect(errors).toEqual([]);
 });
