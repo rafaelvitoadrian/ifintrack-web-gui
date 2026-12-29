@@ -1,0 +1,27 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "akunkeuangan-finance-agent",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-10-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "keep_vars": true,
+  "minify": true,
+  "define": { "process.env.MASTRA_TELEMETRY_DISABLED": "\"true\"" },
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "vars": {
+    "AGENT_ENABLED": "true",
+    "AGENT_DIAGNOSTICS": "true",
+    "MASTRA_TELEMETRY_DISABLED": "true",
+    "AGENT_TIMEZONE": "Asia/Jakarta",
+    "AGENT_ALLOWED_BACKENDS": "https://c94c-118-136-66-126.ngrok-free.app,https://akunkeuangan-service-rust-production.up.railway.app,https://api-fintrack.rafaelvito.online",
+    "AGENT_ALLOWED_ORIGINS": "http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:3000,https://akunkeuangan.rafaelvito.online,https://akunkeuangan-web-react.bloksbgt.workers.dev",
+    "AKUN_AI_PROVIDER": "custom"
+  },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "akunkeuangan-agent-memory",
+    "database_id": "71984151-6dbf-49e3-a977-1b8a2c292179",
+    "migrations_dir": "migrations"
+  }]
+}

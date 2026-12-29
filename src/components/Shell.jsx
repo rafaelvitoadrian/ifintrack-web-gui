@@ -1,0 +1,458 @@
+import React, { useEffect, useRef, useState } from "react";
+import { useApp } from "../store/AppProvider.jsx";
+import { routes } from "../utils/tabs.js";
+import { AccountPicker } from "./AccountPicker.jsx";
+import { AIChat } from "./AIChat.jsx";
+import { Button, DataTable, Json, KeyValues, useDialogs } from "./ui.jsx";
+import { CFG } from "../services/config.js";
+import { Brand, Icon } from "./Icon.jsx";
+
+const labels = {
+  ...routes,
+  dashboard: "Beranda",
+  akun: "Kantong",
+  report: "Laporan & Analitik",
+};
+const primary = [
+  "dashboard",
+  "transaksi",
+  "akun",
+  "kategori",
+  "report",
+  "dailyschedule",
+];
+const secondary = [
+  "integrasi",
+  "audit",
+  "fileupload",
+  "users",
+  "userroles",
+  "apidocs",
+];
+
+export function Shell({ children }) {
+  const {
+    session,
+    updateSession,
+    tabs,
+    account,
+    accounts,
+    go,
+    logout,
+    logs,
+    clearLogs,
+    can,
+    canRoute,
+    permissionsReady,
+  } = useApp();
+  const visibleTabs = tabs.tabs.filter((tab) => canRoute(tab.route));
+  const dialogs = useDialogs();
+  const [query, setQuery] = useState("");
+  const [chat, setChat] = useState("closed");
+  const [logOpen, setLogOpen] = useState(false);
+  const searchRef = useRef(null);
+  const mobileRef = useRef(null);
+  const activeTabRef = useRef(null);
+
+  useEffect(() => {
+    const keydown = (event) => {
+      const editing =
+        ["INPUT", "TEXTAREA", "SELECT"].includes(event.target?.tagName) ||
+        event.target?.isContentEditable;
+      if (
+        event.key === "/" &&
+        !editing &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.target?.closest?.("dialog[open]")
+      ) {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (
+        event.altKey &&
+        event.key.toLowerCase() === "t" &&
+        permissionsReady &&
+        Object.keys(routes).some(canRoute)
+      ) {
+        event.preventDefault();
+        tabs.dispatch({ type: "new" });
+      }
+      if (event.key === "Escape") setQuery("");
+    };
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, [tabs.dispatch, permissionsReady, canRoute]);
+  const navigate = (route, params) => {
+    go(route, params);
+    setQuery("");
+    mobileRef.current?.close();
+  };
+  const openChat = () =>
+    setChat((value) => (value === "open" ? "minimized" : "open"));
+  const confirmLogout = async () => {
+    if (
+      await dialogs.confirm({
+        title: "Keluar",
+        message: "Hapus sesi login dari browser?",
+      })
+    ) {
+      mobileRef.current?.close();
+      logout();
+    }
+  };
+  const tabAccountLabel = (tab) => {
+    const selected = accounts.data?.find(
+      (row) => Number(row.id) === Number(tab.akunId),
+    );
+    if (!selected) return "Pilih kantong";
+    return [selected.name, selected.accountNumber].filter(Boolean).join(" · ");
+  };
+  const name = session.identity?.split("@")[0] || "Pengguna";
+  const last = logs[0];
+  const navButton = (key) => (
+    <Button
+      key={key}
+      aria-current={tabs.active.route === key ? "page" : undefined}
+      onClick={() => navigate(key)}
+    >
+      <Icon name={key} />
+      <span>{labels[key]}</span>
+      {tabs.active.route === key && <span className="fin-nav-dot" />}
+    </Button>
+  );
+  const sidebar = (
+    <>
+      <Brand />
+      <nav aria-label="Navigasi utama">
+        <section>
+          {primary.filter(canRoute).map(navButton)}
+          <Button
+            permission="ai"
+            aria-expanded={chat === "open"}
+            onClick={() => {
+              openChat();
+              mobileRef.current?.close();
+            }}
+          >
+            <Icon name="ai" />
+            <span>Asisten AI</span>
+            <span className="fin-badge">AI</span>
+          </Button>
+        </section>
+        {secondary.some(canRoute) && (
+          <section>
+            <h2>Workspace</h2>
+            {secondary.filter(canRoute).map(navButton)}
+          </section>
+        )}
+        {canRoute("pengaturan") && <section>{navButton("pengaturan")}</section>}
+      </nav>
+      <div className="fin-sidebar-bottom">
+        <div className="fin-sidebar-quote">
+          <Icon name="insight" />
+          <p>
+            Langkah kecil hari ini,
+            <br />
+            <strong>masa depan lebih baik.</strong>
+          </p>
+          <div className="fin-leaves" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
+        </div>
+        <Button
+          className="fin-theme"
+          onClick={() =>
+            updateSession({
+              theme: session.theme === "dark" ? "light" : "dark",
+            })
+          }
+        >
+          <Icon name={session.theme === "dark" ? "sun" : "moon"} />
+          <span>{session.theme === "dark" ? "Mode terang" : "Mode gelap"}</span>
+          <span className="fin-theme-switch" />
+        </Button>
+        <Button className="fin-mobile-logout" onClick={confirmLogout}>
+          <Icon name="logout" size={18} />
+          <span>Keluar</span>
+        </Button>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="shell fin-shell">
+      <a className="skip-link" href="#workspace">
+        Lewati ke konten
+      </a>
+      <aside className="sidebar fin-sidebar">{sidebar}</aside>
+      <dialog
+        ref={mobileRef}
+        className="fin-mobile-nav"
+        aria-label="Menu navigasi"
+      >
+        <Button
+          className="fin-menu-close"
+          aria-label="Tutup navigasi"
+          onClick={() => mobileRef.current.close()}
+        >
+          <Icon name="close" />
+        </Button>
+        <div className="sidebar fin-sidebar">{sidebar}</div>
+      </dialog>
+      <div className="main">
+        <header className="topbar fin-topbar">
+          <Button
+            className="fin-mobile-toggle"
+            aria-label="Buka menu"
+            onClick={() => mobileRef.current.showModal()}
+          >
+            <Icon name="menu" />
+          </Button>
+          <div className="quick-search">
+            <Icon name="search" />
+            <input
+              type="search"
+              ref={searchRef}
+              aria-label="Pencarian cepat"
+              placeholder="Cari transaksi, kantong, atau halaman…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  query.trim() &&
+                  account &&
+                  canRoute("transaksi")
+                )
+                  navigate("transaksi", { query: query.trim() });
+              }}
+            />
+            <kbd>/</kbd>
+            {query && (
+              <div className="search-results">
+                {Object.keys(labels)
+                  .filter(
+                    (key) =>
+                      canRoute(key) &&
+                      labels[key].toLowerCase().includes(query.toLowerCase()),
+                  )
+                  .map((key) => (
+                    <Button key={key} onClick={() => navigate(key)}>
+                      <Icon name={key} size={16} />
+                      {labels[key]}
+                    </Button>
+                  ))}
+                <Button
+                  permission="transaksi"
+                  disabled={!account || !query.trim()}
+                  onClick={() => navigate("transaksi", { query: query.trim() })}
+                >
+                  Cari transaksi “{query}” <Icon name="arrow" size={16} />
+                </Button>
+              </div>
+            )}
+          </div>
+          <div className="topbar-actions">
+            <Button
+              permission="ai"
+              className="fin-ai-toggle"
+              aria-label="Buka asisten AI"
+              aria-expanded={chat === "open"}
+              onClick={openChat}
+            >
+              <Icon name="ai" />
+              <span>Asisten AI</span>
+            </Button>
+            <span className="fin-topbar-divider" />
+            <Button
+              className="fin-profile"
+              onClick={
+                canRoute("pengaturan")
+                  ? () => navigate("pengaturan")
+                  : undefined
+              }
+              disabled={!canRoute("pengaturan")}
+              aria-label={
+                canRoute("pengaturan")
+                  ? `Pengaturan profil ${name}`
+                  : `Profil ${name}`
+              }
+            >
+              <span className="fin-avatar">
+                {name.slice(0, 2).toUpperCase()}
+              </span>
+              <span>{name}</span>
+              <Icon name="down" size={14} />
+            </Button>
+            <Button
+              className="fin-icon-button"
+              aria-label="Keluar"
+              onClick={confirmLogout}
+            >
+              <Icon name="logout" size={18} />
+            </Button>
+          </div>
+        </header>
+        <div className="fin-context">
+          {permissionsReady && accounts.data && <AccountPicker />}
+          <div className="fin-context-actions">
+            <span className="fin-sync">
+              <span
+                className={`status-dot ${last && !last.ok ? "failed" : ""}`}
+              />
+              {accounts.loading
+                ? "Memuat kantong"
+                : last
+                  ? last.ok
+                    ? "Tersinkron"
+                    : "Koneksi bermasalah"
+                  : "Menunggu sinkronisasi"}
+            </span>
+            {can("log") && (
+              <Button onClick={() => setLogOpen(!logOpen)}>
+                Log {logs.length}
+              </Button>
+            )}
+          </div>
+        </div>
+        <div className="tabs fin-tabs" aria-label="Tab workspace">
+          <div role="tablist" aria-label="Halaman terbuka">
+            {visibleTabs.map((tab, index) => (
+              <div
+                className={`tab ${tab.id === tabs.activeId ? "active" : ""}`}
+                key={tab.id}
+              >
+                <button
+                  ref={tab.id === tabs.activeId ? activeTabRef : undefined}
+                  role="tab"
+                  tabIndex={tab.id === tabs.activeId ? 0 : -1}
+                  aria-selected={tab.id === tabs.activeId}
+                  aria-controls="workspace"
+                  aria-label={`${labels[tab.route]} · ${tabAccountLabel(tab)}`}
+                  title={`${labels[tab.route]} · ${tabAccountLabel(tab)}`}
+                  onClick={() =>
+                    tabs.dispatch({ type: "activate", id: tab.id })
+                  }
+                  onKeyDown={(event) => {
+                    const move =
+                      event.key === "ArrowRight"
+                        ? 1
+                        : event.key === "ArrowLeft"
+                          ? -1
+                          : 0;
+                    if (move || event.key === "Home" || event.key === "End") {
+                      event.preventDefault();
+                      const next =
+                        event.key === "Home"
+                          ? visibleTabs[0]
+                          : event.key === "End"
+                            ? visibleTabs.at(-1)
+                            : visibleTabs[
+                                (index + move + visibleTabs.length) %
+                                  visibleTabs.length
+                              ];
+                      tabs.dispatch({ type: "activate", id: next.id });
+                      requestAnimationFrame(() =>
+                        activeTabRef.current?.focus(),
+                      );
+                    }
+                  }}
+                >
+                  {labels[tab.route]}
+                  <small>{tabAccountLabel(tab)}</small>
+                </button>
+                {visibleTabs.length > 1 && (
+                  <Button
+                    aria-label={`Tutup tab ${labels[tab.route]} · ${tabAccountLabel(tab)}`}
+                    onClick={() => tabs.dispatch({ type: "close", id: tab.id })}
+                  >
+                    <Icon name="close" size={13} />
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+          <Button
+            disabled={
+              tabs.tabs.length >= 12 ||
+              !permissionsReady ||
+              !Object.keys(routes).some(canRoute)
+            }
+            aria-label="Tab baru"
+            title="Tab baru (Alt+T)"
+            onClick={() => tabs.dispatch({ type: "new" })}
+          >
+            <Icon name="plus" size={15} />
+          </Button>
+        </div>
+        <main id="workspace" className="workspace" tabIndex={-1}>
+          {children}
+        </main>
+        <footer className="fin-footer">
+          <span>IFINTRACK · Keuangan yang lebih terarah.</span>
+          <span>{account?.name || "Pilih kantong untuk mulai"}</span>
+        </footer>
+      </div>
+      {can("log") && logOpen && (
+        <aside className="log-drawer" aria-label="Log request API">
+          <header className="panel-head">
+            <h2>Log request API</h2>
+            <div className="actions">
+              <Button onClick={clearLogs}>Bersihkan</Button>
+              <Button aria-label="Tutup log" onClick={() => setLogOpen(false)}>
+                <Icon name="close" size={16} />
+              </Button>
+            </div>
+          </header>
+          <DataTable
+            rows={logs}
+            columns={[
+              { key: "method", label: "Method" },
+              { key: "path", label: "Path" },
+              { key: "status", label: "Status" },
+              { key: "ms", label: "ms", numeric: true },
+              {
+                key: "detail",
+                label: "Payload",
+                render: (row) => (
+                  <Button
+                    onClick={() =>
+                      dialogs.open({
+                        title: `${row.method} ${row.path}`,
+                        children: CFG.development ? (
+                          <Json value={row} />
+                        ) : (
+                          <KeyValues
+                            entries={[
+                              ["Method", row.method],
+                              ["Path", row.path],
+                              ["Status", row.status],
+                              ["Durasi (ms)", row.ms],
+                            ]}
+                          />
+                        ),
+                      })
+                    }
+                  >
+                    Detail
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        </aside>
+      )}
+      {can("ai") && chat !== "closed" && (
+        <AIChat
+          hidden={chat === "minimized"}
+          onMinimize={() => setChat("minimized")}
+          onClose={() => setChat("closed")}
+        />
+      )}
+    </div>
+  );
+}

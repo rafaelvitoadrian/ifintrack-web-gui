@@ -1,0 +1,37 @@
+{
+  "name": "ifintrack-web-gui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.cjs",
+    "server": "node server/serve.cjs",
+    "start": "node server/serve.cjs",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4186",
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "playwright test",
+    "test:login:live": "node scripts/test-login-live.cjs",
+    "test:users:live": "node scripts/test-users-live.cjs",
+    "test:api:live": "node scripts/test-api-readonly-live.cjs",
+    "deploy:pages": "npm run build && wrangler pages deploy dist --project-name fintrack-new-gen --branch main",
+    "dev:pages": "npm run build && wrangler pages dev dist",
+    "sync:ai:pages": "node scripts/sync-ai-env.cjs"
+  },
+  "dependencies": {
+    "@ai-sdk/react": "4.0.151",
+    "ai": "7.0.147",
+    "@streamparser/json": "^0.0.26",
+    "react": "^19.1.0",
+    "react-day-picker": "^9.14.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@tailwindcss/vite": "^4.3.3",
+    "prettier": "^3.9.10",
+    "tailwindcss": "^4.3.3",
+    "vite": "^7.0.0",
+    "wrangler": "^4.151.1"
+  }
+}

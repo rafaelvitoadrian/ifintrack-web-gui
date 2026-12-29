@@ -1,0 +1,19 @@
+# IFINTRACK Web GUI
+
+React/Vite frontend with a server-side Cloudflare Pages API gateway and Mastra finance-assistant integration.
+
+Production: https://fintrack-new-gen.pages.dev
+
+## Develop
+
+Use Node.js 24. Run npm ci, then npm run dev. Frontend: http://127.0.0.1:5186; gateway: http://127.0.0.1:5187. Run npm test and npm run build to verify changes.
+
+## Continuous deployment
+
+GitHub Actions verifies tests and builds on pull requests and pushes to main. Only main pushes/manual runs deploy to the existing Cloudflare Pages project fintrack-new-gen. Pull requests never receive deployment secrets.
+
+Configure repository Actions secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages Edit scoped to the deployment account) and CLOUDFLARE_ACCOUNT_ID. Existing AI keys remain in Cloudflare Pages Secrets, not GitHub source or frontend variables. The FINANCE_AGENT service binding reuses the existing deployed Mastra service and D1.
+
+Do not commit etc/ai.env, .env files, provider keys, database files, local screenshots or live verification data. Configure local AI using etc/ai.env.example.
+
+Source is separated from the original application. Agent code is included under agent-service for reference/local use; this workflow deploys the Pages frontend and gateway only and does not change the shared agent service.

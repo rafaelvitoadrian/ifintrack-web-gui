@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "project": {
+    "name": "IFINTRACK",
+    "stack": ["react", "vite"]
+  },
+  "sources": {
+    "tokens": ["src/styles/fintrack.css"],
+    "assets": [
+      "design-reference/IFINTRACK.jpeg",
+      "design-reference/palete.jpeg",
+      "design-reference/Fintrack Finance Dashboard Mockup (2).png",
+      "design-reference/Fintrack Finance Dashboard UI Showcase.png"
+    ]
+  },
+  "design": {
+    "colorMode": "light",
+    "colors": {
+      "primary": "#154734",
+      "secondary": "#2E8B6F",
+      "accent": "#A7C9B8",
+      "gold": "#E7C377",
+      "background": "#F8F7F2"
+    }
+  },
+  "decisions": [
+    "18 Oktober 2026: atas permintaan pengguna, seluruh frontend Fintrack berada di new-gen/app; source aplikasi utama dan gambar referensi tidak diubah.",
+    "Gunakan dashboard desktop dari mockup (2): sidebar krem, kartu putih, aksen gold/orange/blue, grafik arus kas, donut kategori, rail kantong dan insight; dukung tema navy gelap dan mobile.",
+    "Pertahankan kontrak API, CRUD, tab rekening, laporan, AI dan halaman operasional melalui salinan lokal source. Isolasi seluruh kunci storage dengan prefix fintrack.",
+    "Fitur tujuan tabungan pada gambar belum memiliki kontrak API; ganti dengan kesehatan arus kas yang dihitung dari transaksi asli. Jangan tampilkan persentase atau insight rekaan.",
+    "Inspirasi metadata 21st Financial Dashboard #8253, Balance Chart #30538 dan Financial Bento Grid #30742; implementasi React/CSS lokal, tanpa mengambil kode katalog.",
+    "18 Oktober 2026: pengguna mengganti nama tampilan menjadi IFINTRACK dan memilih IFINTRACK.jpeg sebagai sumber identitas. Gunakan lima swatch primary/secondary/sage/gold/background, tagline Catat ? Kelola ? Wujudkan, logo huruf i beraliran daun dengan panah emas, tema hijau gelap serta favicon baru. Pertahankan storage fintrack.* dan project Pages fintrack-new-gen beserta AI secrets.",
+    "21 Oktober 2026: lengkapi parity Users dan User Roles dari source root dengan wizard, permission profile, role/access matrix, busy dialog dan layout mobile. Pertahankan palet, radius, branding, dashboard dan prefix storage IFINTRACK. Gunakan komponen React proyek; metadata Financial Dashboard #8253 dan Financial Bento Grid #30742 sebagai acuan konsistensi, tanpa kode katalog.",
+    "21 Oktober 2026: audit metadata/event/detail dan timeline Daily Schedule mengikuti root terbaru. Finance Agent opsional dan pemulihan chat mengikuti kemampuan gateway. Perbaiki logout mobile, label rekening pada tab, akses angka besar, insight koreksi dan navigasi tabel dengan keyboard. Halaman dimuat terpisah; gateway development mandiri tetap berada di new-gen/app.",
+    "Audit lanjutan 21 Oktober 2026: hak akses sesi View/Initiate/Approve mengatur menu, tab, pencarian, mounting dan request tulis. Mode production tidak menggantikan izin sesi. Tambahkan pencarian user/role per field, identifier tabular dan gap audit responsif. Sesi baru memakai login v2 dengan fallback v1; status permission gagal/kosong ditampilkan dengan retry dan pemulihan login, tanpa grants rekaan."
+  ]
+}

@@ -1,0 +1,470 @@
+const { test, expect } = require("@playwright/test");
+const fs = require("node:fs");
+const { permissionProfiles } = require("./permission-fixture.cjs");
+const path = require("node:path");
+const screenshots = path.resolve(__dirname, "../../verification");
+
+async function fixture(
+  page,
+  {
+    login = true,
+    emptyAccounts = false,
+    failTransactions = false,
+    loginV2Status = 200,
+    loginV1Status = 200,
+  } = {},
+) {
+  const errors = [],
+    writes = [];
+  const loginAttempts = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.clock.setFixedTime(new Date("2026-10-18T05:00:00Z"));
+  await page.addInitScript(
+    ({ login }) => {
+      if (sessionStorage.getItem("fixture.seeded")) return;
+      sessionStorage.setItem("fixture.seeded", "1");
+      localStorage.setItem("akun.token", "old-session-must-survive");
+      localStorage.setItem("akun.theme", "dark");
+      if (login) {
+        localStorage.setItem("fintrack.token", "fixture-token");
+        localStorage.setItem("fintrack.identity", "wita@example.test");
+        localStorage.setItem("fintrack.host", "http://fixture.invalid");
+        localStorage.setItem("fintrack.loginAt", String(Date.now()));
+        sessionStorage.setItem(
+          "fintrack.tabs",
+          JSON.stringify({
+            seq: 2,
+            activeId: 1,
+            tabs: [{ id: 1, route: "dashboard", params: {}, akunId: 1 }],
+          }),
+        );
+      }
+    },
+    { login },
+  );
+  const accounts = emptyAccounts
+    ? []
+    : [
+        {
+          id: 1,
+          name: "Dompet Utama",
+          accountNumber: "AKN001",
+          saldo: 8560000,
+          identRevision: 21,
+          identActivationType: 1,
+        },
+        {
+          id: 2,
+          name: "Tabungan",
+          accountNumber: "AKN002",
+          saldo: 5200000,
+          identRevision: 22,
+          identActivationType: 1,
+        },
+        {
+          id: 3,
+          name: "Investasi",
+          accountNumber: "AKN003",
+          saldo: 3750000,
+          identRevision: 23,
+          identActivationType: 1,
+        },
+        {
+          id: 4,
+          name: "Liburan",
+          accountNumber: "AKN004",
+          saldo: 1800000,
+          identRevision: 24,
+          identActivationType: 1,
+        },
+      ];
+  const categories = [
+    { id: 10, category_name: "Gaji", category_type: 1 },
+    { id: 11, category_name: "Makanan & Minuman", category_type: 2 },
+    { id: 12, category_name: "Transportasi", category_type: 2 },
+    { id: 13, category_name: "Belanja", category_type: 2 },
+    { id: 14, category_name: "Hiburan", category_type: 2 },
+    { id: 15, category_name: "Kesehatan", category_type: 2 },
+  ];
+  const transactions = [
+    {
+      id: 101,
+      name: "Gaji Oktober",
+      jenis: 1,
+      nominal: 12450000,
+      transactionDate: "2026-10-01T08:00:00",
+      category: categories[0],
+      idAkunKeuangan: 1,
+      internalreference: "INT-101",
+    },
+    ...Array.from({ length: 28 }, (_, index) => ({
+      id: 200 + index,
+      name: [
+        "Makan siang",
+        "Perjalanan kantor",
+        "Belanja mingguan",
+        "Streaming musik",
+        "Vitamin bulanan",
+      ][index % 5],
+      jenis: 2,
+      nominal: [85000, 50000, 320000, 65000, 120000][index % 5],
+      transactionDate: `2026-${index < 18 ? "10" : "09"}-${String(index < 18 ? index + 1 : index + 1).padStart(2, "0")}T12:00:00`,
+      category: categories[1 + (index % 5)],
+      idAkunKeuangan: 1,
+      internalreference: `INT-${200 + index}`,
+    })),
+  ];
+  let shouldFail = failTransactions;
+  await page.route("**/__akun/**", async (route) => {
+    const request = route.request(),
+      url = new URL(request.url()),
+      endpoint = url.pathname.replace(/^\/__akun/, "");
+    const json = (data, status = 200) =>
+      route.fulfill({
+        status,
+        contentType: "application/json",
+        body: JSON.stringify(data),
+      });
+    if (endpoint === "/ai/config")
+      return json({
+        enabled: false,
+        reason: "AI dinonaktifkan dalam fixture pengujian.",
+      });
+    if (endpoint.includes("/user/login")) {
+      loginAttempts.push(endpoint);
+      const status = endpoint.endsWith("loginv2")
+        ? loginV2Status
+        : loginV1Status;
+      return status === 200
+        ? json({ token: "fixture-token" })
+        : json(
+            {
+              message:
+                status === 401
+                  ? "Invalid username or password"
+                  : "SessionKernel failed",
+            },
+            status,
+          );
+    }
+    if (endpoint === "/api/v2/user/fetchAuthorizedPermissionProfiles")
+      return json(permissionProfiles());
+    if (endpoint === "/api/v1/akunkeuangan") return json({ data: accounts });
+    if (/\/akunkeuangan\/\d+$/.test(endpoint))
+      return json(
+        accounts.find((row) => row.id === Number(endpoint.split("/").at(-1))),
+      );
+    if (endpoint === "/api/v1/category/lists")
+      return json({ data: categories });
+    if (endpoint === "/api/v1/transaksikeuangan/lists") {
+      if (shouldFail) return json({ message: "Koneksi fixture gagal" }, 503);
+      return json({
+        data: url.searchParams.get("idAkun") === "1" ? transactions : [],
+      });
+    }
+    if (endpoint === "/api/v1/transaksikeuangan/detail")
+      return json({
+        data: transactions.find(
+          (row) => row.id === Number(url.searchParams.get("idTk")),
+        ),
+      });
+    if (
+      endpoint === "/api/v1/transaksikeuangan" &&
+      request.method() === "POST"
+    ) {
+      const body = request.postDataJSON();
+      writes.push(body);
+      transactions.push({ ...body, id: 999, internalreference: "INT-999" });
+      return json(body);
+    }
+    if (endpoint === "/api/v2/user")
+      return json({
+        data: [
+          { id: 7, email: "wita@example.test", username: "wita", name: "Wita" },
+        ],
+      });
+    if (endpoint === "/dailyschedule/ping") return json({ ready: true });
+    if (
+      endpoint === "/dailyschedule/business-services" ||
+      endpoint === "/dailyschedule/daily-schedule-event-actions" ||
+      endpoint === "/event/evententries"
+    )
+      return json([]);
+    if (endpoint === "/dailyschedule/event/scheduled")
+      return route.fulfill({
+        contentType: "text/plain",
+        body: "Name=id;Type=4\tName=name;Type=1\n",
+      });
+    if (endpoint === "/actuator/health") return json({ status: "UP" });
+    if (endpoint === "/api/v1/akunkeuangan/test")
+      return route.fulfill({ body: "<string>wita@example.test</string>" });
+    return json({ data: [] });
+  });
+  await page.goto("/");
+  return {
+    errors,
+    writes,
+    loginAttempts,
+    retry: () => {
+      shouldFail = false;
+    },
+  };
+}
+const nav = (page, name) =>
+  page
+    .locator(".fin-shell > .sidebar")
+    .getByRole("button", { name, exact: true });
+async function noOverflow(page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+}
+
+test("login uses a separate session and validates fields", async ({ page }) => {
+  const { errors } = await fixture(page, { login: false });
+  await expect(page.getByLabel("Versi API", { exact: true })).toHaveCount(0);
+  await expect(page).toHaveTitle("IFINTRACK · Akun Keuangan");
+  await expect(page.locator(".fin-login .fin-brand")).toContainText(
+    "IFINTRACK",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Selamat datang kembali" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Masuk ke IFINTRACK" }).click();
+  await expect(
+    page.getByText("Isi email / username.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Isi password.", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("akun.token"))).toBe(
+    "old-session-must-survive",
+  );
+  await page.screenshot({
+    path: path.join(screenshots, "login-light.png"),
+    fullPage: true,
+  });
+  await page
+    .getByLabel("Email / Username", { exact: true })
+    .fill("wita@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("fixture-password");
+  await page.getByRole("button", { name: "Masuk ke IFINTRACK" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Pilih rekening untuk mulai" }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("akun.token"))).toBe(
+    "old-session-must-survive",
+  );
+  expect(errors).toEqual([]);
+});
+
+test("v2 HTTP 500 stays on login and never falls back",async({page})=>{
+ const {errors,loginAttempts}=await fixture(page,{login:false,loginV2Status:500});
+ await page.getByLabel('Email / Username',{exact:true}).fill('wita@example.test');
+ await page.getByLabel('Password',{exact:true}).fill('fixture-password');
+ await page.getByRole('button',{name:'Masuk ke IFINTRACK'}).click();
+ await expect(page.getByRole('alert')).toContainText('SessionKernel failed');
+ expect(loginAttempts).toEqual(['/api/v1/user/loginv2']);
+ expect(await page.evaluate(()=>localStorage.getItem('fintrack.token'))).toBeNull();
+ expect(errors).toEqual([]);
+});
+test("invalid v2 credentials keep login open and focus password",async({page})=>{
+ const {errors,loginAttempts}=await fixture(page,{login:false,loginV2Status:401});
+ await page.getByLabel('Email / Username',{exact:true}).fill('wita@example.test');
+ await page.getByLabel('Password',{exact:true}).fill('wrong-fixture-password');
+ await page.getByRole('button',{name:'Masuk ke IFINTRACK'}).click();
+ await expect(page.getByRole('alert')).toContainText('Email / username atau password salah');
+ await expect(page.getByLabel('Password',{exact:true})).toBeFocused();
+ expect(loginAttempts).toEqual(['/api/v1/user/loginv2']);expect(errors).toEqual([]);
+});
+
+test("dashboard filters real data, navigates details and preserves old preferences", async ({
+  page,
+}) => {
+  const { errors } = await fixture(page);
+  expect(
+    await page
+      .locator(".terminal")
+      .evaluate((element) => getComputedStyle(element).backgroundColor),
+  ).toBe("rgb(248, 247, 242)");
+  await expect(
+    page.getByRole("heading", { name: "Halo, wita!" }),
+  ).toBeVisible();
+  await expect(page.locator(".fin-metric").nth(1)).toContainText("12.450.000");
+  await expect(page.locator(".fin-donut-legend")).toContainText("Belanja");
+  await page.screenshot({
+    path: path.join(screenshots, "dashboard-light.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "7 Hari", exact: true }).click();
+  await expect(page.locator(".fin-metric").nth(1)).toContainText("Rp 0");
+  await expect(
+    page.getByRole("button", { name: "7 Hari", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "90 Hari", exact: true }).click();
+  await expect(page.locator(".fin-period-note")).toContainText("29 transaksi");
+  await page.getByRole("button", { name: "Mode gelap", exact: true }).click();
+  await expect(page.locator(".terminal")).toHaveAttribute("data-theme", "dark");
+  expect(
+    await page
+      .locator(".terminal")
+      .evaluate((element) => getComputedStyle(element).backgroundColor),
+  ).toBe("rgb(13, 33, 25)");
+  await page.screenshot({
+    path: path.join(screenshots, "dashboard-dark.png"),
+    fullPage: true,
+  });
+  expect(await page.evaluate(() => localStorage.getItem("akun.theme"))).toBe(
+    "dark",
+  );
+  await noOverflow(page);
+  await page.locator(".fin-transaction-name").first().click();
+  await expect(
+    page.getByRole("dialog", { name: /Detail transaksi/ }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("transaction form retains API contract and validates before saving", async ({
+  page,
+}) => {
+  const { errors, writes } = await fixture(page);
+  await nav(page, "Transaksi").click();
+  await page.getByRole("button", { name: /Catat transaksi/i }).click();
+  const dialog = page.getByRole("dialog", { name: "Catat Transaksi" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(dialog.getByText("Nama transaksi wajib diisi.")).toBeVisible();
+  expect(writes).toHaveLength(0);
+  await dialog.getByLabel("Nama transaksi", { exact: true }).fill("Kopi sore");
+  await dialog.getByLabel("Jenis", { exact: true }).selectOption("2");
+  await dialog.getByLabel("Nominal", { exact: true }).fill("25000");
+  await dialog.getByLabel("Kategori", { exact: true }).selectOption("11");
+  await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(
+    page.getByText("Transaksi berhasil disimpan.", { exact: true }),
+  ).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({
+    name: "Kopi sore",
+    jenis: 2,
+    nominal: 25000,
+    category: { id: 11 },
+  });
+  await page.screenshot({
+    path: path.join(screenshots, "transactions-light.png"),
+    fullPage: true,
+  });
+  expect(errors).toEqual([]);
+});
+
+test("mobile menu traps focus, empty account updates charts, AI drawer opens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { errors } = await fixture(page);
+  await expect(
+    page.getByRole("heading", { name: "Halo, wita!" }),
+  ).toBeVisible();
+  await noOverflow(page);
+  await page.screenshot({
+    path: path.join(screenshots, "dashboard-mobile.png"),
+    fullPage: true,
+  });
+  const amount = page
+    .locator(".fin-bottom-grid")
+    .getByRole("cell", { name: "− Rp 320.000", exact: true })
+    .first();
+  const bounds = await amount.boundingBox();
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: "Buka menu", exact: true }).click();
+  const menu = page.getByRole("dialog", { name: "Menu navigasi" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).not.toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Buka menu", exact: true }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: /Tabungan AKN002/ }).click();
+  await expect(page.locator(".fin-metric").first()).toContainText("5.200.000");
+  await expect(
+    page.getByText("Belum ada pengeluaran dalam periode ini.", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Buka asisten AI", exact: true })
+    .click();
+  await expect(
+    page.getByRole("complementary", { name: "Tanya AI" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Tutup chat", exact: true }).click();
+  await noOverflow(page);
+  expect(errors).toEqual([]);
+});
+
+test("loading failures can be retried and empty account state remains actionable", async ({
+  page,
+}) => {
+  const state = await fixture(page, { failTransactions: true });
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  state.retry();
+  await page.getByRole("button", { name: "Coba lagi", exact: true }).click();
+  await expect(page.locator(".fin-metrics")).toBeVisible();
+  expect(state.errors).toEqual([]);
+});
+
+test("an account list with no accounts offers account management", async ({
+  page,
+}) => {
+  const { errors } = await fixture(page, { emptyAccounts: true });
+  await expect(
+    page.getByRole("heading", { name: "Pilih rekening untuk mulai" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Belum ada akun keuangan. Buat akun dahulu.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Kelola akun", exact: true }).click();
+  await page.getByRole("button", { name: "+ Buat akun", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Buat Akun Keuangan" }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("all copied routes and independent tabs remain available", async ({
+  page,
+}) => {
+  const { errors } = await fixture(page);
+  for (const name of [
+    "Kantong",
+    "Kategori",
+    "Laporan & Analitik",
+    "Daily Schedule",
+    "Integrasi",
+    "Audit Trail",
+    "Upload File",
+    "Manajemen User",
+    "User Roles",
+    "Dokumentasi API",
+    "Pengaturan",
+    "Beranda",
+  ]) {
+    await nav(page, name).click();
+    await expect(page.locator("#workspace")).not.toBeEmpty();
+    await expect(nav(page, name)).toHaveAttribute("aria-current", "page");
+  }
+  await page.keyboard.press("Alt+t");
+  await expect(page.getByRole("tab")).toHaveCount(2);
+  await expect(
+    page.getByRole("heading", { name: "Pilih rekening untuk mulai" }),
+  ).toBeVisible();
+  const active = page.getByRole("tab", { selected: true });
+  await active.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".fin-metrics")).toBeVisible();
+  await page.getByRole("button", { name: "Tutup tab Beranda" }).last().click();
+  await expect(page.getByRole("tab")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

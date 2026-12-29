@@ -1,0 +1,100 @@
+/* Keep full monetary values reachable even when a narrow card cannot fit them. */
+.fin-metric > div {
+  flex: 1;
+}
+.fin-metric-value {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+}
+.fin-metric-value > .money {
+  width: max-content;
+  min-width: 100%;
+  margin-bottom: 2px;
+}
+.fin-metric-value:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* Account names and account numbers distinguish tabs that share a route. */
+.fin-tabs .tab {
+  flex: 0 0 auto;
+  max-width: 260px;
+}
+.fin-tabs .tab > button[role="tab"] {
+  display: block;
+  min-width: 0;
+  max-width: 215px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fin-tabs .tab small {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 9px;
+}
+
+/* The compact header hides its logout icon; provide the action in its menu. */
+.terminal .fin-mobile-logout {
+  display: none;
+}
+.fin-mobile-nav .fin-mobile-logout {
+  display: flex;
+  width: 100%;
+  margin-top: 8px;
+  justify-content: flex-start;
+  background: transparent;
+  color: var(--negative);
+}
+
+.management-search-toolbar > .management-search-by {
+  flex: 0 1 190px;
+  max-width: none;
+}
+.management-search-toolbar > .management-search-query {
+  flex: 1 1 260px;
+  max-width: 480px;
+}
+.management-filter-help {
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.terminal th.identifier,
+.terminal td.identifier {
+  min-width: 76px;
+  width: 76px;
+  text-align: center;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.identifier-input {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.management-row-actions:not(.single-action)
+  > .button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 700px) {
+  .management-search-toolbar > .field {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}
+@media (max-width: 520px) {
+  .ops-audit-source > .field:first-child {
+    grid-column: auto;
+  }
+}

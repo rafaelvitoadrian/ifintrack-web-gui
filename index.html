@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#f8f7f2" />
+    <title>IFINTRACK · Akun Keuangan</title>
+    <link rel="icon" href="/ifintrack.svg" />
+    <!--AKUN_RUNTIME-->
+    <script>
+      window.__AKUN_RUNTIME__ ||= {
+        mode: "proxy",
+        appMode: "production",
+        proxyPrefix: "/__akun",
+        proxyTargetHeader: "x-akun-target",
+        ai: { enabled: true, prefix: "/__akun/ai", provider: "server" },
+      };
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

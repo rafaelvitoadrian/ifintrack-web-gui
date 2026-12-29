@@ -1,0 +1,162 @@
+import { Readable } from "node:stream";
+import { Buffer } from "node:buffer";
+import ai from "../server/ai.js";
+import mcp from "../server/mcp.js";
+import backendHeaders from "../server/backend-headers.js";
+
+const json = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+
+export function targetUrl(raw) {
+  const value = String(raw || "").trim();
+  if (!value) throw new Error("Isi alamat backend pada form Server.");
+  const url = new URL(/^https?:\/\//i.test(value) ? value : "http://" + value);
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
+    throw new Error("Gunakan URL HTTP/HTTPS tanpa kredensial, query, atau fragment.");
+  return url.href.replace(/\/+$/, "");
+}
+
+function aiConfig(env) {
+  const values = Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith("ai.")));
+  for (const [key, value] of Object.entries(env)) {
+    if (key.startsWith("AKUN_AI_")) {
+      // Double underscore represents a hyphen: CUSTOM_BASE__URL -> ai.custom.base-url.
+      values['ai.' + key.slice(8).toLowerCase().replaceAll('__', '-').replaceAll('_', '.')] = value;
+    }
+  }
+  values['ai.enabled'] ??= 'false';
+  return ai.buildAiConfig({ envFile: '/nonexistent/ai.env', env: values, log: () => {} });
+}
+
+async function aiRequest(request, url, env) {
+  const cfg = aiConfig(env);
+  if (url.pathname === '/__akun/ai/mcp') {
+    const reader = request.body?.getReader();
+    const chunks = []; let size = 0;
+    if (reader) while (true) {
+      const next = await reader.read(); if (next.done) break;
+      size += next.value.byteLength;
+      if (size > 65536) { await reader.cancel(); return json({ error: 'Permintaan MCP terlalu besar.' }, 413); }
+      chunks.push(Buffer.from(next.value));
+    }
+    const result = await mcp.handleHttp({ method: request.method, headers: request.headers, origin: url.origin, body: Buffer.concat(chunks).toString(), enabled: cfg.enabled });
+    return result.body == null ? new Response(null, { status: result.status }) : json(result.body, result.status);
+  }
+  let response;
+  const ctx = {
+    cfg,
+    log: (event, details = {}) => {
+      if (event === 'ai.trace') {
+        const safe = Object.fromEntries(['traceId', 'event', 'provider', 'model', 'reason', 'status', 'durationMs', 'actions', 'outputChars', 'next', 'attempt', 'retry', 'finishReason'].filter(key => details[key] !== undefined).map(key => [key, details[key]]));
+        console.log(JSON.stringify({ service: 'akunkeuangan-ai', ...safe }));
+        return;
+      }
+      // The Node gateway's diagnostic strings can contain upstream response
+      // bodies or user/account details. Map them to fixed labels before logging.
+      const value = String(event || '');
+      const category = value.startsWith('ai: gagal ambil konteks') ? 'context.failure'
+        : value.startsWith('ai: provider gagal') ? 'provider.failure'
+        : value.startsWith('ai: fallback custom gagal') ? 'fallback.failure'
+        : value.startsWith('ai: 9router gagal') ? 'fallback.started'
+        : value.startsWith('ai: model ') ? 'model.retry'
+        : value.startsWith('ai: ') ? 'gateway.retry'
+        : 'gateway.event';
+      console.log(JSON.stringify({
+        service: 'akunkeuangan-ai', event: category,
+        method: request.method, path: url.pathname,
+        ...(Number.isInteger(details.status) ? { status: details.status } : {}),
+        ...(Number.isFinite(details.durationMs) ? { durationMs: details.durationMs } : {}),
+      }));
+    },
+    sendJson: (_res, status, data) => { response = json(data, status); },
+  };
+  if (url.pathname === '/__akun/ai/config' && request.method === 'GET') {
+    ai.handleConfig({}, {}, ctx);
+    return response;
+  }
+  if (url.pathname !== '/__akun/ai/chat' || request.method !== 'POST') return json({ error: 'Not found' }, 404);
+  const startedAt = Date.now();
+  ctx.log('chat.request');
+  // Bound streamed input before adapting to the existing gateway.
+  const reader = request.body?.getReader();
+  const chunks = [];
+  let size = 0;
+  if (reader) {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 5 * 1024 * 1024) {
+        await reader.cancel();
+        response = json({ error: 'Body terlalu besar' }, 413);
+        ctx.log('chat.rejected');
+        return response;
+      }
+      chunks.push(Buffer.from(value));
+    }
+  }
+  const body = Buffer.concat(chunks);
+  try {
+    const parsed = JSON.parse(body.toString() || '{}');
+    parsed.target = targetUrl(parsed.target);
+    const req = Readable.from([Buffer.from(JSON.stringify(parsed))]);
+    await ai.handleChat(req, {}, url, ctx);
+    response ||= json({ error: 'Gateway AI gagal.' }, 502);
+    ctx.log(response.status < 400 ? 'chat.success' : 'chat.failure', {
+      status: response.status, durationMs: Date.now() - startedAt,
+    });
+    return response;
+  } catch (error) {
+    response = json({ error: error.message }, 400);
+    ctx.log('chat.rejected', {
+      status: response.status, durationMs: Date.now() - startedAt,
+    });
+    return response;
+  }
+}
+
+export async function handleRequest(request, env, assets) {
+  const url = new URL(request.url);
+  if (url.pathname.startsWith('/__akun/agent/')) {
+    if (env.AKUN_MASTRA_ENABLED !== 'true' || typeof env.FINANCE_AGENT?.fetch !== 'function') return json({ error: 'Asisten baru belum diaktifkan. Gunakan chat lama.' }, 503);
+    return env.FINANCE_AGENT.fetch(request);
+  }
+  if (url.pathname === '/__ping') return json({ ui: 'up', mode: 'proxy' });
+  if (url.pathname.startsWith('/__akun/ai/')) return aiRequest(request, url, env);
+  if (url.pathname.startsWith('/__akun/')) {
+    const origin = request.headers.get('Origin');
+    if (origin && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
+    let target;
+    try { target = targetUrl(request.headers.get('x-akun-target') || env.AKUN_API_HOST); }
+    catch (error) { return json({ error: error.message }, 400); }
+    const headers = new Headers(request.headers);
+    for (const key of ['host', 'cookie', 'origin', 'referer', 'x-akun-target', 'connection', 'content-length']) headers.delete(key);
+    // Ngrok free tunnels show an interstitial HTML warning unless this header
+    // is present. The backend contract expects JSON, so bypass that page.
+    for (const [key, value] of Object.entries(backendHeaders.ngrokHeaders(target))) headers.set(key, value);
+    try {
+      const upstream = await fetch(target + url.pathname.slice('/__akun'.length) + url.search, {
+        method: request.method, headers,
+        body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
+        redirect: 'manual', signal: AbortSignal.timeout(240000),
+      });
+      const responseHeaders = new Headers(upstream.headers);
+      for (const key of ['set-cookie', 'access-control-allow-origin', 'access-control-allow-credentials']) responseHeaders.delete(key);
+      responseHeaders.set('Cache-Control', 'no-store');
+      // Never follow upstream redirects with the user's authentication headers.
+      if (upstream.status >= 300 && upstream.status < 400) return json({ error: 'Backend mengarahkan ke URL lain. Masukkan URL backend tujuan akhir pada form Server.' }, 502);
+      return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+    } catch { return json({ error: 'Backend tidak dapat dijangkau dari Cloudflare. Gunakan alamat publik atau Cloudflare Tunnel.' }, 502); }
+  }
+  const response = await assets(request);
+  if (!response.headers.get('Content-Type')?.includes('text/html')) return response;
+  const runtime = { mode: 'proxy', appMode: env.AKUN_APP_MODE === 'development' ? 'development' : 'production', proxyPrefix: '/__akun', proxyTargetHeader: 'x-akun-target', defaultHost: env.AKUN_API_HOST || '', dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || '', ai: { enabled: aiConfig(env).enabled, prefix: '/__akun/ai', agentEnabled: env.AKUN_MASTRA_ENABLED === 'true' && typeof env.FINANCE_AGENT?.fetch === 'function' } };
+  const script = '<script>window.__AKUN_RUNTIME__=' + JSON.stringify(runtime).replaceAll('<', '\\u003c') + ';</script>';
+  const html = (await response.text()).replace('<!--AKUN_RUNTIME-->', script);
+  const headers = new Headers(response.headers);
+  headers.delete('Content-Length');
+  headers.delete('ETag');
+  headers.set('Cache-Control', 'no-store');
+  return new Response(request.method === 'HEAD' ? null : html, { status: response.status, headers });
+}
+
+export default { fetch: (request, env) => handleRequest(request, env, (req) => env.ASSETS.fetch(req)) };
