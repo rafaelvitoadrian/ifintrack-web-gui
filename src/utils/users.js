@@ -153,7 +153,9 @@ async function commitPasswordChange(api, record, values, checkpoint) {
   if (!checkpoint.passwordAttempted) {
     try {
       checkpoint.passwordAttempted = true;
-      await api.changeUserPassword(record.id, values.password);
+      await api.changeUserPassword(record.id, values.password, {
+        currentPassword: values.currentPassword,
+      });
       checkpoint.passwordSaved = true;
     } catch (error) {
       if (!uncertainWrite(error)) {
@@ -282,7 +284,11 @@ export async function saveUserChanges(
       );
     try {
       checkpoint.userAttempted = true;
-      const { password: _password, ...identityValues } = values;
+      const {
+        password: _password,
+        currentPassword: _current,
+        ...identityValues
+      } = values;
       await api.updateUser(fresh, {
         ...identityValues,
         permissionProfiles: profiles,

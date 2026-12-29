@@ -55,7 +55,7 @@ export default function Users() {
       ),
     });
   async function edit(row) {
-    if (!can("users", "initiate")) return;
+    if (!can("users", "approve")) return;
     try {
       const record = await API.freshUser(row.id);
       if (!record?.id)
@@ -92,7 +92,7 @@ export default function Users() {
     }
   }
   async function remove(row) {
-    if (!can("users", "initiate")) return;
+    if (!can("users", "approve")) return;
     if (
       !(await dialogs.confirm({
         title: "Hapus user",
@@ -136,7 +136,7 @@ export default function Users() {
       >
         <Button
           permission="users"
-          access="initiate"
+          access="approve"
           variant="primary"
           onClick={create}
         >
@@ -253,7 +253,7 @@ export default function Users() {
                     </Button>
                     <Button
                       permission="users"
-                      access="initiate"
+                      access="approve"
                       disabled={!row.id}
                       onClick={() => edit(row)}
                     >
@@ -261,7 +261,7 @@ export default function Users() {
                     </Button>
                     <Button
                       permission="users"
-                      access="initiate"
+                      access="approve"
                       disabled={!row.id}
                       variant="danger"
                       onClick={() => remove(row)}

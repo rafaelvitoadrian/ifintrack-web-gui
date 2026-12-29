@@ -77,6 +77,7 @@ test("request policy applies the resource grant and requires Approve for forced 
     profile("AkunKeuangan", { ident: 3 }),
     profile("DailySchedule", { ident: 3 }),
     profile("UserRoleManagement", { ident: 3 }),
+    profile("UserAccount", { ident: 4 }),
   ]);
   const restore = installPermissionPolicy(({ requirements }) =>
     requirements.every(([menu, level]) => hasPermission(index, menu, level)),
@@ -104,9 +105,7 @@ test("request policy applies the resource grant and requires Approve for forced 
         ),
       { code: "FRONTEND_PERMISSION_DENIED" },
     );
-    assert.throws(() => assertRequestPermission("PUT", "/api/v2/user", {}), {
-      code: "FRONTEND_PERMISSION_DENIED",
-    });
+    assert.doesNotThrow(() => assertRequestPermission("PUT", "/api/v2/user", {}));
     assert.throws(() => assertToolPermission("create_account", {}), {
       code: "FRONTEND_PERMISSION_DENIED",
     });

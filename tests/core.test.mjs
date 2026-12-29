@@ -287,11 +287,15 @@ test("login recognizes the backend credential response without masking service f
     globalThis.fetch = original;
   }
 });
-test("empty get by ID and non-future-ready user deletion are guarded", async () => {
+test("an empty account is null and Rust deletes only the requested user ID", async () => {
   const original = globalThis.fetch;
   const requests = [];
   globalThis.fetch = async (url, opts) => {
     requests.push(opts.method);
+    if (opts.method === "DELETE") {
+      assert.equal(new URL(url).pathname, "/api/v2/user/7");
+      return Response.json(true);
+    }
     return String(url).endsWith("/akunkeuangan/999")
       ? new Response("")
       : Response.json({
@@ -303,8 +307,10 @@ test("empty get by ID and non-future-ready user deletion are guarded", async () 
   };
   try {
     assert.equal(await API.getAkun(999), null);
-    await assert.rejects(API.deleteUser(7), /Backend tidak mengizinkan/);
+    await assert.rejects(API.deleteUser(8), /tidak sesuai/);
     assert.equal(requests.includes("DELETE"), false);
+    assert.equal((await API.deleteUser(7)).data, true);
+    assert.deepEqual(requests, ["GET", "GET", "GET", "DELETE"]);
   } finally {
     globalThis.fetch = original;
   }

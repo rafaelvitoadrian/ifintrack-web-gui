@@ -86,7 +86,7 @@ export function normalizeAuditEvent(row) {
 }
 
 const credentialKey =
-  /^(?:password|newPassword|oldPassword|pwdHash|salt|token|access_token|refresh_token|secret|authorization)$/i;
+  /^(?:password|newPassword|currentPassword|oldPassword|pwdHash|salt|token|access_token|refresh_token|secret|authorization)$/i;
 export function redactAuditValue(value) {
   if (Array.isArray(value)) return value.map(redactAuditValue);
   if (value && typeof value === "object")
@@ -106,7 +106,7 @@ export function redactAuditValue(value) {
     /* Plain text is a supported audit data format. */
   }
   return value.replace(
-    /(\b(?:password|newPassword|oldPassword|pwdHash|salt|token|secret|authorization)\s*[=:]\s*)(?:\[disamarkan\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^,\]\r\n;}]+)/gi,
+    /(\b(?:password|newPassword|currentPassword|oldPassword|pwdHash|salt|token|secret|authorization)\s*[=:]\s*)(?:\[disamarkan\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^,\]\r\n;}]+)/gi,
     "$1[disamarkan]",
   );
 }

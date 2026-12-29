@@ -1,6 +1,7 @@
 const prefix = "/__akun/agent";
 
 export async function readAgentResponse(response) {
+  if (response.status === 204) return {};
   let data;
   try {
     data = JSON.parse(await response.text());
@@ -26,18 +27,26 @@ export async function readAgentResponse(response) {
             : "Asisten belum dapat dihubungi. Gunakan chat lama atau coba kembali.",
       ),
       {
-        status: response.status, code: data.code,
-        hint: [
-          data.code === "BACKEND_FORBIDDEN" ? "Gunakan URL backend publik yang diizinkan. Alamat LAN tidak dapat dijangkau oleh Mastra di Cloudflare." : "",
-          data.traceId ? `Referensi: ${data.traceId}` : "",
-        ].filter(Boolean).join(" ") || undefined,
+        status: response.status,
+        code: data.code,
+        hint:
+          [
+            data.code === "BACKEND_FORBIDDEN"
+              ? "Gunakan URL backend publik yang diizinkan. Alamat LAN tidak dapat dijangkau oleh Mastra di Cloudflare."
+              : "",
+            data.traceId ? `Referensi: ${data.traceId}` : "",
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined,
       },
     );
   return data;
 }
 
 export async function agentFetch(session, path, options = {}) {
-  const timeout = AbortSignal.timeout(30000);
+  const timeout = AbortSignal.timeout(
+    options.body instanceof Blob ? 300000 : 30000,
+  );
   const signal = options.signal
     ? AbortSignal.any([options.signal, timeout])
     : timeout;
@@ -50,6 +59,7 @@ export async function agentFetch(session, path, options = {}) {
       cache: "no-store",
       headers: {
         "Content-Type": "application/json",
+        ...options.headers,
         Authorization: `Bearer ${session.token}`,
         "x-akun-target": session.host,
       },
@@ -61,4 +71,34 @@ export async function agentFetch(session, path, options = {}) {
     );
   }
   return readAgentResponse(response);
+}
+
+export function validateDocument(file) {
+  if (!file?.size || file.size > 5 * 1024 * 1024)
+    throw new Error("Gunakan file berukuran 1 byte hingga 5 MB.");
+  if (!["image/jpeg", "image/png", "application/pdf"].includes(file.type))
+    throw new Error("Pilih JPG, PNG, atau PDF berisi teks.");
+}
+
+export async function uploadDocument(session, threadId, file) {
+  validateDocument(file);
+  const path = `/threads/${threadId}/attachments`;
+  const doc = await agentFetch(session, path, {
+    method: "POST",
+    headers: {
+      "Content-Type": file.type,
+      "x-file-name": encodeURIComponent(file.name),
+    },
+    body: file,
+  });
+  if (!doc.id || doc.ready !== true) {
+    if (doc.id)
+      await agentFetch(session, path + "/" + encodeURIComponent(doc.id), {
+        method: "DELETE",
+      });
+    throw new Error(
+      "PDF belum dapat dibaca. Kirim halaman hasil pindai sebagai foto JPG atau PNG.",
+    );
+  }
+  return doc;
 }

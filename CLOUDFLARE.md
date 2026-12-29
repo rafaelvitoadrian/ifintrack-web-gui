@@ -1,5 +1,16 @@
 # Cloudflare Pages — IFINTRACK baru
 
+## Konfigurasi produksi
+
+- Frontend di https://fintrack-new-gen.pages.dev menggunakan Pages Functions. Setel `AKUN_API_HOST` ke `https://api-ifintrack.rafaelvito.online`. Alamat ini juga menjadi nilai awal jika variabel kosong atau masih menunjuk ke LAN lama.
+- Aktifkan `AKUN_MASTRA_ENABLED=true` dan hubungkan binding `FINANCE_AGENT` ke Worker `akunkeuangan-finance-agent`. Daftar `AGENT_ALLOWED_BACKENDS` di Worker harus mencakup origin API yang dipilih saat login.
+- Cek `/__ping`, `/__akun/agent/config`, dan `/__akun/health/ready` dengan header `x-akun-target` berisi origin API. Endpoint terakhir mengembalikan status UP jika PostgreSQL siap.
+- Setelah pergantian server atau kredensial, pengguna perlu masuk kembali. Periksa hak akses AkunKeuangan, Category, Transaction dan AI Chatbot di database. UserAccount saja tidak mengaktifkan menu keuangan.
+- Gunakan `APP_UTC_OFFSET_MINUTES=420` di backend untuk waktu transaksi WIB. Pencarian audit Rust memerlukan Event ID.
+- Unggah lampiran Tebby hanya setelah pengguna menekan tombol kirim. PDF harus berisi teks. Kirim halaman pindai dalam format JPG atau PNG. Setiap usulan perubahan memerlukan persetujuan pengguna.
+
+## Catatan historis deployment sebelumnya
+
 Pembaruan 29 Oktober 2026: Mastra kini aktif melalui binding `FINANCE_AGENT` ke service aplikasi utama, termasuk konfigurasi provider, Secrets, D1 dan allowlist yang sama. Deployment terbaru: https://460de85f.fintrack-new-gen.pages.dev. Uji streaming, autentikasi dan histori lulus. Gunakan backend publik `https://api-fintrack.rafaelvito.online` untuk Mastra cloud; default LAN tetap dipertahankan. Chat lama tetap tersedia untuk tindakan tulis dan gambar. Lihat [laporan parity Mastra](docs/MASTRA_PARITY_2026-10-29.md); keterangan nonaktif di catatan deployment lama di bawah merupakan riwayat.
 
 Project khusus versi ini: **fintrack-new-gen**. Nama ini berbeda dari aplikasi lama `akunkeuangan-web-react`; tidak memakai custom domain atau route deployment lama.
@@ -17,7 +28,7 @@ npm run deploy:pages
 
 Perintah tersebut selalu menargetkan `--project-name fintrack-new-gen --branch main`. Build frontend tidak mengubah `dist` aplikasi lama.
 
-Default API tetap `http://192.168.100.210:9090` atas pilihan pengguna. Ubah alamat Server API pada login untuk memakai backend lain. Permintaan API dari domain Pages diproses Cloudflare; gunakan alamat backend yang dapat dijangkau Cloudflare ketika ingin login dari deployment publik.
+Versi lama memakai alamat LAN sebagai default. Ubah alamat Server API pada login untuk memakai backend lain. Permintaan API dari domain Pages diproses Cloudflare; gunakan alamat backend yang dapat dijangkau Cloudflare ketika ingin login dari deployment publik.
 
 Seluruh 15 variabel dari `../../etc/ai.env` telah dipindahkan ke Cloudflare Secrets khusus project baru. File asli tetap di tempatnya; tidak ada salinan nilai rahasia di source, bundle frontend, argumen proses atau file sementara. `ai.*` dipetakan ke `AKUN_AI_*`; titik menjadi satu underscore dan tanda hubung menjadi dua underscore.
 

@@ -1,4 +1,5 @@
 import React, { useId, useRef, useState } from "react";
+import { tokenInfo } from "../store/session.js";
 import { API } from "../services/api.js";
 import { Payload } from "../utils/payload.js";
 import {
@@ -37,7 +38,10 @@ export function UserAccountForm({
   confirmSave,
 }) {
   const creating = !record;
-  const { can } = useApp();
+  const { can, session, logout, notify } = useApp();
+  const principal = tokenInfo(session)?.subject || session.identity;
+  const self =
+    !!record?.email && record.email.toLowerCase() === principal?.toLowerCase();
   const profilesLoaded = creating || record.permissionProfilesLoaded !== false;
   const id = useId();
   const [tab, setTab] = useState("details");
@@ -141,6 +145,19 @@ export function UserAccountForm({
       throw new Error("Isi nama, username, dan email user.");
     if (/\s/.test(values.email.trim()))
       throw new Error("Identitas login tidak boleh mengandung spasi.");
+    if (values.password && Array.from(values.password).length < 12)
+      throw new Error("Password baru minimal 12 karakter.");
+    if (
+      self &&
+      values.password &&
+      !values.currentPassword &&
+      !progress.passwordAttempted
+    )
+      throw new Error("Isi password saat ini.");
+    if (self && values.email.trim() !== record.email && values.password)
+      throw new Error(
+        "Ubah email dan password secara terpisah. Login ulang setelah mengubah email.",
+      );
     if (creating && !verifyOnly && !values.password)
       throw new Error("Password wajib diisi.");
     if (
@@ -164,7 +181,7 @@ export function UserAccountForm({
   }
   async function submit(event) {
     event.preventDefault();
-    if (!can("users", "initiate")) return;
+    if (!can("users", "approve")) return;
     if (readOnly || lock.current) return;
     if (!profilesLoaded) {
       setError(
@@ -225,7 +242,7 @@ export function UserAccountForm({
         : await saveUserChanges(
             API,
             record,
-            values,
+            self ? values : { ...values, currentPassword: undefined },
             profiles,
             checkpoint.current,
           );
@@ -238,6 +255,12 @@ export function UserAccountForm({
       }
       setValues((previous) => ({ ...previous, password: "" }));
       setConfirmation("");
+      if (self && (values.password || values.email.trim() !== record.email)) {
+        onCancel();
+        logout();
+        notify("Kredensial berubah. Silakan masuk kembali.", "warn");
+        return;
+      }
       onSaved(saved);
     } catch (failure) {
       setError(failure);
@@ -368,12 +391,28 @@ export function UserAccountForm({
               )}
               {(creating || !readOnly) && (
                 <>
+                  {self && (
+                    <Field
+                      label="Password saat ini"
+                      help="Isi saat mengganti password sendiri."
+                    >
+                      <input
+                        type="password"
+                        autoComplete="current-password"
+                        disabled={busy || !!progress.passwordAttempted}
+                        value={values.currentPassword || ""}
+                        onChange={(event) =>
+                          change("currentPassword", event.target.value)
+                        }
+                      />
+                    </Field>
+                  )}
                   <Field
                     label={creating ? "Password" : "Password baru"}
                     help={
                       !creating
-                        ? "Kosongkan jika password tidak diubah."
-                        : undefined
+                        ? "Minimal 12 karakter. Kosongkan jika tidak diubah."
+                        : "Minimal 12 karakter."
                     }
                   >
                     <input

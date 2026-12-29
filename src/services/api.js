@@ -41,6 +41,7 @@ const RUNTIME = Object.assign(
 );
 
 const listeners = { log: [] };
+const expiredListeners = new Set();
 const validationListeners = new Set();
 function onValidation(fn) {
   validationListeners.add(fn);
@@ -198,6 +199,13 @@ function isProxyError(headers) {
 }
 
 function extractMessage(payload, status, method, path) {
+  if (status === 429)
+    return "Terlalu banyak permintaan. Tunggu sebentar sebelum mencoba lagi.";
+  if (status === 406) return "Izin akun tidak cukup untuk tindakan ini.";
+  if (status === 409)
+    return "Perubahan ditolak. Periksa data duplikat, data yang masih digunakan, atau administrator terakhir.";
+  if (status === 400 && path === CFG.paths.changeUserPassword)
+    return "Periksa password saat ini dan pastikan password baru minimal 12 karakter.";
   if (payload && typeof payload === "object") {
     if (payload.error) return String(payload.error);
     if (payload.message) return String(payload.message);
@@ -405,6 +413,16 @@ async function request(method, path, opts = {}) {
   });
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      opts.auth !== false &&
+      !isDailySchedulePath(path) &&
+      requestToken &&
+      requestToken === Store.getToken() &&
+      host === Store.getHost()
+    ) {
+      expiredListeners.forEach((fn) => fn());
+    }
     const validation = validationMessages(data, response.status);
     const error = new ApiError(
       extractMessage(data, response.status, method, path),
@@ -689,6 +707,10 @@ const API = {
   isProxyMode,
   onLog,
   onValidation,
+  onSessionExpired(fn) {
+    expiredListeners.add(fn);
+    return () => expiredListeners.delete(fn);
+  },
   isProxyError,
   num,
   effectiveDate,
@@ -738,93 +760,28 @@ const API = {
     return { token, authorization: res.headers.get("authorization") };
   },
 
-  /**
-   * Cek konektivitas + kesehatan host, TANPA token.
-   *
-   * PENTING: jangan pakai /actuator/health untuk ini. Endpoint itu memanggil
-   * seluruh health indicator (DB, JMS, dll) dan bisa memakan 20 detik lalu
-   * membalas 503 walaupun host-nya sebenarnya hidup. Untuk tombol "Test
-   * koneksi" yang dipakai user, itu pengalaman yang buruk.
-   *
-   * Dipakai: POST ke endpoint login - keduanya ada di permitAll
-   * SecurityConfig ("/api/v1/user/*"), jadi jawabannya cepat dan tanpa token:
-   *   405 = host hidup, endpoint ada, cuma method-nya salah (status bagus)
-   *   401 = host hidup, endpoint jalan (artinya POST login juga hidup)
-   *   403/401 = host hidup tapi butuh auth
-   *   404 = host hidup, cuma path-nya berbeda versi
-   * Yang penting: dapat respons HTTP. Gagalgets responsibilities -> lempar.
-   *
-   * Tombol Test selalu menguji loginv2, jalur yang dipakai saat masuk. Status HTTP tetap
-   * diperlakukan sebagai "host hidup" walau 500, karena loginv2 memang sering
-   * membalas 500 pada sebagian deployment - itu informasi berguna di sini,
-   * bukan tanda host mati.
-   */
   async ping(host) {
-    const started = performance.now();
-    const ms = () => Math.round(performance.now() - started);
-    const reachable = (status, note) => ({
-      reachable: true,
-      status,
-      ms: ms(),
-      note,
-    });
-
-    // Login dik skirmis dulu: kalau 401, host hidup DAN kredensial salah.
-    // Kalau 405, berarti hanya GET-nya yang tidak diizinkan -> host hidup.
-    try {
-      const form = new URLSearchParams();
-      form.append("email", "__akun_ping__");
-      form.append("password", "__akun_ping__");
-      const res = await request(
-        "POST",
-        CFG.loginV2Path,
-        { form, host, auth: false, timeout: 8000 },
-      );
-      // 200 di sini sangat tidak mungkin (email sentinel tidak ada), tapi
-      // kalau sampai terjadi tetap berarti host hidup.
-      return reachable(res.status, "Host hidup (endpoint login merespons).");
-    } catch (err) {
-      if (err instanceof ApiError && err.status && !isProxyError(err.headers)) {
-        // 401 dari endpoint login = host hidup, kredensial sentinel memang salah
-        // (user belum mengetik apa-apa, jadi ini status yang diharapkan).
-        if (err.status === 401) {
-          return reachable(
-            err.status,
-            "Host hidup dan endpoint login merespons (401 untuk kredensial kosong).",
-          );
-        }
-        // 403 = host hidup, path dilindungi auth
-        if (err.status === 403) {
-          return reachable(
-            err.status,
-            "Host hidup, path dilindungi autentikasi (403).",
-          );
-        }
-        // 404/405/400 = host hidup, hanya bentuk respons yang tidak terduga
-        return reachable(err.status, "Host hidup (HTTP " + err.status + ").");
-      }
-      throw err; // tidak terjangkau / CORS / host mati
-    }
+    const result = await API.health(host);
+    return { ...result, reachable: true, note: "API dan database siap." };
   },
 
-  /**
-   * Health check sungguhan (lambat: menyentuh DB + JMS).
-   * Dipakai hanya dari halaman Pengaturan, bukan dari tombol test cepat.
-   */
   async health(host) {
     const started = performance.now();
-    const res = await request("GET", CFG.paths.actuatorHealth, {
+    const { status, data } = await request("GET", CFG.paths.readiness, {
       host,
-      auth: true,
-      timeout: 60000,
+      auth: false,
+      timeout: 10000,
     });
+    if (data?.status !== "UP")
+      throw new ApiError(
+        "Server belum siap atau respons kesehatan tidak sesuai.",
+        { status },
+      );
     return {
-      status: res.status,
+      status,
+      data,
+      down: false,
       ms: Math.round(performance.now() - started),
-      data: res.data,
-      down:
-        res.status >= 500 ||
-        (res.data && res.data.status && res.data.status !== "UP"),
     };
   },
 
@@ -937,10 +894,7 @@ const API = {
   updateTransaksi: (payload, opts) =>
     put(CFG.paths.transaksiBase, Object.assign({ json: payload }, opts)),
 
-  /* --- Integration ---
-   * WAJIB kirim token. SecurityConfig hanya permitAll untuk "/api/v1/integration/*"
-   * (dengan trailing slash), sedangkan path sebenarnya "/api/v1/integration"
-   * TANPA trailing slash -> tidak cocok, jadi tanpa token jawabannya 403. */
+  /* Rust returns the pending transaction count. */
   replaySettlement: (opts) =>
     get(CFG.paths.integrationReplay, Object.assign({ auth: true }, opts)),
 
@@ -1011,10 +965,10 @@ const API = {
     await API.login(Store.getHost(), identity, password, false);
     return true;
   },
-  changeUserPassword: (id, password, opts) =>
+  changeUserPassword: (id, password, { currentPassword, ...opts } = {}) =>
     post(CFG.paths.changeUserPassword, {
       ...opts,
-      json: { identUser: Number(id), newPassword: password },
+      json: { identUser: Number(id), newPassword: password, currentPassword },
       timeout: CFG.writeTimeoutMs,
     }),
 
@@ -1044,69 +998,19 @@ const API = {
       ),
     ),
 
-  /**
-   * Hapus user.
-   *
-   * JPALifecycleEntityPersister.deleteLifecycleEntity() hanya mau menghapus
-   * baris yang memenuhi isFutureReadyRevision():
-   *     revisionState.ready && revisionEffectiveFrom == null && revisionEffectiveTo == null
-   * Master SELALU punya revisionEffectiveFrom terisi, jadi DELETE ke id master
-   * selalu melempar RuntimeException("lifecycle.not.allowed.to.delete.revision")
-   * -> HTTP 500. Jadi: coba master dulu, lalu revisi yang menunjuk master itu.
-   */
   async deleteUser(id, opts) {
-    const attempts = [];
-    const master = await freshRecord(
-      CFG.paths.userById(id),
-      `user #${id}`,
-      opts,
-    ).catch((e) => {
-      attempts.push(`master #${id}: ${e.message}`);
-      return null;
-    });
-
-    const candidates = [];
-    if (master) candidates.push({ id, label: `master #${id}` });
-    if (master && master.identRevision) {
-      candidates.push({
-        id: master.identRevision,
-        label: `revisi #${master.identRevision}`,
-      });
-    }
-    if (!candidates.length)
-      throw new ApiError("Tidak ada data user untuk dihapus.", { status: 404 });
-
-    const errors = [];
-    for (const c of candidates) {
-      const row = await get(CFG.paths.userById(c.id), opts)
-        .then((r) => r && r.data)
-        .catch(() => null);
-      if (!row) {
-        errors.push(`${c.label}: tidak ada datanya`);
-        continue;
-      }
-      const isFutureReady =
-        !!(row.revisionState && row.revisionState.ready) &&
-        row.revisionEffectiveFrom == null &&
-        row.revisionEffectiveTo == null;
-      if (!isFutureReady) {
-        errors.push(
-          `${c.label}: bukan future-ready revision ` +
-            `(revisionState=${row.revisionState && row.revisionState.name}, ` +
-            `revisionEffectiveFrom=${row.revisionEffectiveFrom})`,
-        );
-        continue;
-      }
-      return del(CFG.paths.userById(c.id), opts);
-    }
-    throw new ApiError(
-      "Backend tidak mengizinkan penghapusan baris ini. " +
-        "UserPersister.deleteUsers() hanya menerima revisi berstatus Ready yang " +
-        "revisionEffectiveFrom-nya masih kosong - master selalu gagal. " +
-        "Hapus manual di database. Detail: " +
-        errors.join(" | "),
-      { status: 500, body: errors },
-    );
+    if (!Number.isSafeInteger(Number(id)) || Number(id) < 1)
+      throw new Error("ID pengguna tidak valid.");
+    const path = CFG.paths.userById(id);
+    const current = normalizeUser(await freshRecord(path, "pengguna", opts));
+    if (Number(current?.id) !== Number(id))
+      throw new Error("ID pengguna dari server tidak sesuai.");
+    const result = await del(path, opts);
+    if (result.data !== true)
+      throw new Error(
+        "Penghapusan belum terkonfirmasi. Muat ulang daftar pengguna.",
+      );
+    return result;
   },
 
   /* --- Audit --- */

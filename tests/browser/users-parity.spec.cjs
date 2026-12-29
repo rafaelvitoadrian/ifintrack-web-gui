@@ -724,6 +724,9 @@ test("user edit preserves profile references and password changes use the dedica
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog
+    .getByLabel("Password saat ini", { exact: true })
+    .fill("fixture-current-secret");
+  await dialog
     .getByLabel("Password baru", { exact: true })
     .fill("fixture-new-secret");
   await dialog
@@ -748,7 +751,12 @@ test("user edit preserves profile references and password changes use the dedica
   expect(changed.body).toEqual({
     identUser: 7,
     newPassword: "fixture-new-secret",
+    currentPassword: "fixture-current-secret",
   });
+  await expect(page.getByLabel("Server API", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(() => localStorage.getItem("fintrack.token")),
+  ).toBeNull();
   const verified = requests.find(
     (request) => request.path === "/api/v1/user/loginv2",
   );

@@ -40,7 +40,13 @@ const auditEvents = [
 
 async function fixture(
   page,
-  { route = "audit", metadataFail = 0, searchFail = 0, entryFail = 0 } = {},
+  {
+    rust = false,
+    route = "audit",
+    metadataFail = 0,
+    searchFail = 0,
+    entryFail = 0,
+  } = {},
 ) {
   const errors = [],
     requests = [];
@@ -48,10 +54,15 @@ async function fixture(
   page.on("pageerror", (error) => errors.push(error.message));
   await page.clock.setFixedTime(new Date("2026-10-21T04:00:00Z"));
   await page.addInitScript(
-    ({ route }) => {
+    ({ route, rust }) => {
       localStorage.setItem("fintrack.token", "operations-fixture-token");
       localStorage.setItem("fintrack.identity", "ops@example.test");
-      localStorage.setItem("fintrack.host", "http://fixture.invalid:9090");
+      localStorage.setItem(
+        "fintrack.host",
+        rust
+          ? "https://api-ifintrack.rafaelvito.online"
+          : "http://fixture.invalid:9090",
+      );
       localStorage.setItem(
         "fintrack.dailyScheduleHost",
         "http://fixture.invalid:9091",
@@ -67,7 +78,7 @@ async function fixture(
         }),
       );
     },
-    { route },
+    { route, rust },
   );
   await page.route("**/__akun/**", async (intercepted) => {
     const request = intercepted.request();
@@ -477,4 +488,19 @@ test("narrow operations keep multi-filters visible, audit details and timeline w
   });
   expect(state.errors).toEqual([]);
   expect(state.requests.every((row) => row.method === "GET")).toBe(true);
+});
+
+test("Rust audit only calls evententries and displays the requested event", async ({
+  page,
+}) => {
+  const { requests, errors } = await fixture(page, { rust: true });
+  await page.getByLabel("Event ID", { exact: true }).fill("audit-b");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(
+    page.getByText("Portfolio Import", { exact: true }),
+  ).toBeVisible();
+  expect(
+    requests.filter((r) => r.path.startsWith("/event/")).map((r) => r.path),
+  ).toEqual(["/event/evententries"]);
+  expect(errors).toEqual([]);
 });

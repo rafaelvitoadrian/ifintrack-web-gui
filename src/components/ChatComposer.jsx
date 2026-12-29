@@ -153,6 +153,7 @@ export function ChatComposer({
   accountsLoading,
   enabled,
   visionEnabled,
+  documentMode = false,
   accounts,
   attachment,
   attachReceipt,
@@ -176,7 +177,7 @@ export function ChatComposer({
     !accountsLoading &&
     !voice.listening &&
     (question.trim() || attachment) &&
-    (!attachment || (visionEnabled && receiptAccountId));
+    (!attachment || (visionEnabled && (documentMode || receiptAccountId)));
   useLayoutEffect(() => {
     const textarea = inputRef.current;
     if (!textarea) return;
@@ -245,11 +246,15 @@ export function ChatComposer({
           >
             {attachment && (
               <div className="chat-attachment">
-                <img src={attachment.data} alt="Pratinjau struk" />
+                {!documentMode && (
+                  <img src={attachment.data} alt="Pratinjau struk" />
+                )}
                 <div className="chat-attachment-info">
                   <strong>{attachment.name}</strong>
                   <small>
-                    Struk gambar · periksa hasil bacaan sebelum menyimpan
+                    {documentMode
+                      ? "Periksa hasil bacaan sebelum menyimpan"
+                      : "Struk gambar · periksa hasil bacaan sebelum menyimpan"}
                   </small>
                 </div>
                 <button
@@ -262,22 +267,24 @@ export function ChatComposer({
                 >
                   <ComposerIcon name="close" />
                 </button>
-                <Field label="Rekening untuk struk">
-                  <select
-                    value={receiptAccountId}
-                    disabled={disabled || voice.listening}
-                    onChange={(event) =>
-                      setReceiptAccountId(event.target.value)
-                    }
-                  >
-                    <option value="">Pilih rekening</option>
-                    {accounts.map((account) => (
-                      <option key={account.id} value={account.id}>
-                        {account.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+                {!documentMode && (
+                  <Field label="Rekening untuk struk">
+                    <select
+                      value={receiptAccountId}
+                      disabled={disabled || voice.listening}
+                      onChange={(event) =>
+                        setReceiptAccountId(event.target.value)
+                      }
+                    >
+                      <option value="">Pilih rekening</option>
+                      {accounts.map((account) => (
+                        <option key={account.id} value={account.id}>
+                          {account.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
               </div>
             )}
             <textarea
@@ -322,7 +329,11 @@ export function ChatComposer({
                   hidden
                   type="file"
                   aria-label="Lampirkan struk"
-                  accept="image/png,image/jpeg,image/webp"
+                  accept={
+                    documentMode
+                      ? "image/png,image/jpeg,application/pdf"
+                      : "image/png,image/jpeg,image/webp"
+                  }
                   disabled={!visionEnabled || disabled || voice.listening}
                   onChange={(event) => {
                     receiveFile(event.target.files?.[0]);
@@ -332,11 +343,15 @@ export function ChatComposer({
                 <button
                   className="chat-icon-button"
                   type="button"
-                  aria-label="Lampirkan gambar"
+                  aria-label={
+                    documentMode ? "Lampirkan dokumen" : "Lampirkan gambar"
+                  }
                   title={
-                    visionEnabled
-                      ? "Lampirkan atau seret struk · PNG, JPEG, WebP, maks. 2 MB"
-                      : "Lampiran gambar belum diaktifkan"
+                    documentMode
+                      ? "PDF teks, JPG atau PNG · maks. 5 MB"
+                      : visionEnabled
+                        ? "Lampirkan atau seret struk · PNG, JPEG, WebP, maks. 2 MB"
+                        : "Lampiran gambar belum diaktifkan"
                   }
                   disabled={!visionEnabled || disabled || voice.listening}
                   onClick={() => fileInput.current?.click()}
@@ -402,7 +417,7 @@ export function ChatComposer({
             {dragging && (
               <div className="chat-drop-hint">
                 <ComposerIcon name="image" />
-                Lepaskan struk di sini
+                Lepaskan file di sini
               </div>
             )}
           </div>

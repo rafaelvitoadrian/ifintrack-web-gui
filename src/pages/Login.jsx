@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { API } from "../services/api.js";
+import { defaultApi } from "../services/backend.js";
 import { CFG } from "../services/config.js";
 import { normalizeHost } from "../store/session.js";
 import { useApp } from "../store/AppProvider.jsx";
@@ -7,7 +8,7 @@ import { Button, ErrorBox, Field } from "../components/ui.jsx";
 import { Brand, BrandMark, Icon } from "../components/Icon.jsx";
 export default function Login() {
   const { session, updateSession, notify } = useApp();
-  const [host, setHost] = useState(session.host);
+  const [host, setHost] = useState(() => defaultApi(session.host));
   const [identity, setIdentity] = useState(session.identity);
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);

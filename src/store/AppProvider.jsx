@@ -156,6 +156,14 @@ export function AppProvider({ children }) {
     setToolPermissionState({ session: "", scopes: [] });
     setChatState({ session: "", messages: [], history: [] });
   }, [tabs.dispatch]);
+  useEffect(
+    () =>
+      API.onSessionExpired(() => {
+        logout();
+        notify("Sesi berakhir. Silakan masuk kembali.", "warn");
+      }),
+    [logout, notify],
+  );
   useEffect(() => {
     window.addEventListener("storage", syncSession);
     return () => window.removeEventListener("storage", syncSession);

@@ -52,7 +52,11 @@ export function assertRequestPermission(method, rawPath, context) {
     menu = "dailyschedule";
     if (/\/forcedRun$/i.test(path)) level = "approve";
   }
-  requirePermissions(menu ? [[menu, level]] : null, { ...context, path });
+  if (menu === "users") level = "approve";
+  const required = menu ? [[menu, level]] : null;
+  if (["userroles", "integrasi", "fileupload"].includes(menu))
+    required.push(["users", "approve"]);
+  requirePermissions(required, { ...context, path });
 }
 
 export function assertToolPermission(tool, context) {

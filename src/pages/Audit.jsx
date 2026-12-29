@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { productionApi } from "../services/backend.js";
 import { API } from "../services/api.js";
 import { useApp } from "../store/AppProvider.jsx";
 import {
@@ -17,6 +18,7 @@ import {
   AUDIT_TYPES,
   AUDIT_ENTRY_NAMES,
   auditRows,
+  auditEvent,
   normalizeAuditEvent,
   auditEnumValues,
   auditTimestamp,
@@ -38,7 +40,8 @@ const emptyFilter = () => ({
   limit: 100,
 });
 export default function Audit() {
-  const { tabs } = useApp();
+  const { tabs, session } = useApp();
+  const rust = session.host === productionApi;
   const dialogs = useDialogs();
   const [eventId, setEventId] = useState(tabs.active.params?.eventId || "");
   const [draft, setDraft] = useState(emptyFilter);
@@ -69,6 +72,10 @@ export default function Audit() {
   useEffect(() => {
     const controller = new AbortController();
     setMetadataError(null);
+    if (rust) {
+      setMetadata({ entriesOnly: true });
+      return;
+    }
     Promise.all([
       API.auditEventTypes({ signal: controller.signal }),
       API.auditEventEntryNames({ signal: controller.signal }),
@@ -81,10 +88,13 @@ export default function Audit() {
           });
       })
       .catch((failure) => {
-        if (!controller.signal.aborted) setMetadataError(failure);
+        if (controller.signal.aborted) return;
+        if (failure.status === 404) setMetadata({ entriesOnly: true });
+        else setMetadataError(failure);
       });
     return () => controller.abort();
-  }, [metadataRetry]);
+  }, [metadataRetry, rust]);
+  const entriesOnly = rust || metadata?.entriesOnly;
   const update = (patch) => setDraft((previous) => ({ ...previous, ...patch }));
   const visible = events.filter(
     (event) => type === "All" || event.type === type,
@@ -98,7 +108,7 @@ export default function Audit() {
     from: "",
     to: "",
   });
-  const eventTypes = metadata?.eventTypes || AUDIT_TYPES;
+  const eventTypes = entriesOnly ? [] : metadata?.eventTypes || AUDIT_TYPES;
   const entryNames = metadata?.entryNames || AUDIT_ENTRY_NAMES;
   useEffect(() => {
     const id = selected?.eventId;
@@ -164,6 +174,26 @@ export default function Audit() {
     setError(null);
     setStatus("Mengambil event…");
     try {
+      if (entriesOnly) {
+        const id = eventId.trim();
+        if (!id) throw new Error("Isi Event ID untuk melihat rincian audit.");
+        const response = await API.eventEntries(id, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || request.current !== controller) return;
+        const rows = auditRows(response.data ?? []);
+        setEntryCache({ [id]: rows });
+        setEntryError(null);
+        setEvents(rows.length ? [auditEvent(id, rows)] : []);
+        setSelection(id);
+        setType("All");
+        setStatus(
+          rows.length
+            ? rows.length + " entri"
+            : "Tidak ada entri untuk Event ID ini.",
+        );
+        return;
+      }
       const response = await API.auditEvents({ ...draft, eventId }, metadata, {
         signal: controller.signal,
       });
@@ -227,87 +257,102 @@ export default function Audit() {
       />
       <Panel title="Pencarian audit" className="ops-query-panel">
         <form className="ops-query" onSubmit={search}>
-          <div className="ops-audit-filters">
-            <Field label="From">
-              <DateInput
-                type="datetime-local"
-                label="From"
-                value={draft.from}
-                onChange={(event) => update({ from: event.target.value })}
+          {!entriesOnly && (
+            <div className="ops-audit-filters">
+              <Field label="From">
+                <DateInput
+                  type="datetime-local"
+                  label="From"
+                  value={draft.from}
+                  onChange={(event) => update({ from: event.target.value })}
+                />
+              </Field>
+              <Field label="To">
+                <DateInput
+                  type="datetime-local"
+                  label="To"
+                  value={draft.to}
+                  onChange={(event) => update({ to: event.target.value })}
+                />
+              </Field>
+              <Field label="User">
+                <input
+                  value={draft.user}
+                  onChange={(event) => update({ user: event.target.value })}
+                />
+              </Field>
+              <MultiFilter
+                label="Event type"
+                options={eventTypes}
+                values={draft.eventTypes}
+                onChange={(eventTypes) => update({ eventTypes })}
               />
-            </Field>
-            <Field label="To">
-              <DateInput
-                type="datetime-local"
-                label="To"
-                value={draft.to}
-                onChange={(event) => update({ to: event.target.value })}
+              <Field label="Event name">
+                <input
+                  value={draft.eventName}
+                  onChange={(event) =>
+                    update({ eventName: event.target.value })
+                  }
+                />
+              </Field>
+              <Field label="Participant">
+                <input
+                  value={draft.participant}
+                  onChange={(event) =>
+                    update({ participant: event.target.value })
+                  }
+                />
+              </Field>
+              <MultiFilter
+                label="Entry name"
+                options={entryNames}
+                values={draft.entryNames}
+                onChange={(entryNames) => update({ entryNames })}
               />
-            </Field>
-            <Field label="User">
-              <input
-                value={draft.user}
-                onChange={(event) => update({ user: event.target.value })}
-              />
-            </Field>
-            <MultiFilter
-              label="Event type"
-              options={eventTypes}
-              values={draft.eventTypes}
-              onChange={(eventTypes) => update({ eventTypes })}
-            />
-            <Field label="Event name">
-              <input
-                value={draft.eventName}
-                onChange={(event) => update({ eventName: event.target.value })}
-              />
-            </Field>
-            <Field label="Participant">
-              <input
-                value={draft.participant}
-                onChange={(event) =>
-                  update({ participant: event.target.value })
-                }
-              />
-            </Field>
-            <MultiFilter
-              label="Entry name"
-              options={entryNames}
-              values={draft.entryNames}
-              onChange={(entryNames) => update({ entryNames })}
-            />
-            <Field label="Business ID">
-              <input
-                value={draft.businessId}
-                onChange={(event) => update({ businessId: event.target.value })}
-              />
-            </Field>
-            <Field label="Entity type">
-              <input
-                value={draft.entityType}
-                onChange={(event) => update({ entityType: event.target.value })}
-              />
-            </Field>
-          </div>
+              <Field label="Business ID">
+                <input
+                  value={draft.businessId}
+                  onChange={(event) =>
+                    update({ businessId: event.target.value })
+                  }
+                />
+              </Field>
+              <Field label="Entity type">
+                <input
+                  value={draft.entityType}
+                  onChange={(event) =>
+                    update({ entityType: event.target.value })
+                  }
+                />
+              </Field>
+            </div>
+          )}
           <div className="ops-audit-source">
             <Field label="Event ID">
               <input
                 className="identifier-input"
                 value={eventId}
                 onChange={(event) => setEventId(event.target.value)}
-                placeholder="Opsional: cari berdasarkan Event ID"
+                required={entriesOnly}
+                placeholder={
+                  entriesOnly
+                    ? "Masukkan Event ID"
+                    : "Opsional: cari berdasarkan Event ID"
+                }
                 autoComplete="off"
               />
             </Field>
-            <Field label="Limit">
-              <input
-                type="number"
-                min="1"
-                max="100000"
-                value={draft.limit}
-                onChange={(event) => update({ limit: event.target.value })}
-              />
-            </Field>
+            {!entriesOnly && (
+              <Field label="Limit">
+                <input
+                  type="number"
+                  min="1"
+                  max="100000"
+                  value={draft.limit}
+                  onChange={(event) => update({ limit: event.target.value })}
+                />
+              </Field>
+            )}
           </div>
           <div className="ops-commandbar">
             <div className="actions">
@@ -398,7 +443,9 @@ export default function Audit() {
             empty={
               events.length
                 ? "Tidak ada event yang sesuai filter."
-                : "Klik Search untuk memuat audit events. Event ID bersifat opsional."
+                : entriesOnly
+                  ? "Cari entri dengan Event ID."
+                  : "Klik Search untuk memuat audit events. Event ID bersifat opsional."
             }
             columns={[
               { key: "type", label: "Type" },

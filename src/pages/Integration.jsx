@@ -24,11 +24,11 @@ export default function Integration() {
     try {
       if (
         !(await dialogs.confirm({
-          title: "Jalankan replay settlement",
-          message: "Kirim ulang SEMUA transaksi pending ke settlement engine?",
+          title: "Periksa settlement",
+          message: "Hitung transaksi yang masih menunggu settlement?",
           detail: CFG.notes.integrationReplay,
           danger: true,
-          confirmLabel: "Ya, jalankan",
+          confirmLabel: "Periksa",
         }))
       )
         return;
@@ -41,7 +41,7 @@ export default function Integration() {
         at: Date.now(),
         host: session.host,
       });
-      notify("Replay selesai.");
+      notify("Pemeriksaan selesai.");
     } catch (failure) {
       setError(failure);
     } finally {
@@ -52,7 +52,7 @@ export default function Integration() {
     <>
       <PageHeader
         title="Integrasi Settlement"
-        subtitle="Kirim ulang transaksi yang belum diproses."
+        subtitle="Periksa jumlah transaksi yang belum diproses."
       >
         <Button
           permission="integrasi"
@@ -61,7 +61,7 @@ export default function Integration() {
           disabled={busy}
           onClick={run}
         >
-          {busy ? "Menunggu…" : "Jalankan replay"}
+          {busy ? "Menunggu…" : "Periksa transaksi"}
         </Button>
       </PageHeader>
       <Notice tone="warn">{CFG.notes.integrationReplay}</Notice>
@@ -73,7 +73,7 @@ export default function Integration() {
               ["URL", CFG.paths.integrationReplay],
               ["Cakupan", "Seluruh transaksi pending"],
               ["Autentikasi", "JWT wajib"],
-              ["Proses", "Publikasi Settlement Instruction melalui JMS"],
+              ["Proses", "Hitung transaksi tertunda"],
             ]}
           />
         </div>
@@ -85,7 +85,7 @@ export default function Integration() {
             <>
               <KeyValues
                 entries={[
-                  ["Transaksi diproses", lastReplay.data?.size ?? "?"],
+                  ["Transaksi tertunda", lastReplay.data?.size ?? "?"],
                   ["Waktu", fmtDateTime(lastReplay.at)],
                   ["Host", lastReplay.host],
                 ]}
@@ -93,7 +93,7 @@ export default function Integration() {
               <Details value={lastReplay.data} />
             </>
           ) : (
-            <p>Belum ada replay yang dijalankan dari sesi ini.</p>
+            <p>Belum ada pemeriksaan dalam sesi ini.</p>
           )}
         </div>
       </Panel>

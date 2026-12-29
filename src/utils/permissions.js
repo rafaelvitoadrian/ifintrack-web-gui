@@ -50,6 +50,18 @@ export function permissionIndex(profiles = []) {
 export function hasPermission(index, functionOrMenu, level = "view") {
   const name = menuFunctions[functionOrMenu] || functionOrMenu;
   const required = ranks[key(level)];
+  // Rust also checks UserAccount on these operations.
+  if (
+    functionOrMenu === "userroles" &&
+    !hasPermission(index, "users", required > 1 ? "approve" : "view")
+  )
+    return false;
+  if (
+    (functionOrMenu === "audit" ||
+      (["fileupload", "integrasi"].includes(functionOrMenu) && required > 1)) &&
+    !hasPermission(index, "users", "approve")
+  )
+    return false;
   return !!required && (index?.[key(name)] || 0) >= required;
 }
 

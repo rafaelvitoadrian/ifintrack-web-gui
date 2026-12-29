@@ -33,3 +33,12 @@
     width: 100%;
   }
 }
+.agent-proposal {
+  margin-block: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}

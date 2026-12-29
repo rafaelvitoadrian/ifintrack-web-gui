@@ -1,18 +1,5 @@
-/*
- * config.js - Single source of truth untuk UI.
- *
- * TIDAK ADA satu pun endpoint di file ini yang dibuat/diubah.
- * Seluruh path di bawah ini disalin apa adanya dari controller yang sudah ada
- * di akunkeuangan-service-v2:
- *   - SecurityController      -> /api/v1/user/**
- *   - AkunKeuanganController  -> /api/v1/akunkeuangan/**
- *   - CategoryController      -> /api/v1/category/**
- *   - TransaksiKeuanganController -> /api/v1/transaksikeuangan/**
- *   - UserController          -> /api/v2/user/**
- *   - IntegrationController   -> /api/v1/integration
- *   - AuditController         -> /event/evententries
- *   - UploadController        -> /fileupload/**
- */
+// API Rust 1.0.1 dan rute kompatibilitas untuk server lama.
+import { defaultApi } from "./backend.js";
 export const CFG = {
   development: globalThis.window?.__AKUN_RUNTIME__?.appMode === "development",
   /* ---------- Koneksi ----------
@@ -20,7 +7,7 @@ export const CFG = {
    * form "Server" pada halaman login. Skema (http://) boleh ditulis atau
    * tidak - api.js menormalkan otomatis. */
   defaultHost:
-    globalThis.window?.__AKUN_RUNTIME__?.defaultHost || "192.168.100.210:9090",
+    defaultApi(globalThis.window?.__AKUN_RUNTIME__?.defaultHost),
 
   // Prefiks yang di-proxy oleh ui/serve.js ke host yang dipilih user.
   // Dipakai hanya kalau halaman dijalankan via `node ui/serve.js`.
@@ -79,7 +66,7 @@ export const CFG = {
     auditEventEntryNames: "/event/evententrynames",
     fileUpload: (name) =>
       `/fileupload/${encodeURIComponent(name || "dashboard")}`,
-    actuatorHealth: "/actuator/health",
+    readiness: "/health/ready",
 
     /* ---------- Daily Schedule ----------
      * Service TERPISAH dari akunkeuangan-service-v2, jadi punya host sendiri
@@ -329,21 +316,8 @@ export const CFG = {
       "Profile individual dan user dibuat bersama dalam satu request dengan role yang dipilih. " +
       "Profile tersimpan juga dapat ditugaskan. Identitas login diisi pada kolom Email; assignment dibaca ulang setelah penyimpanan.",
 
-    /* Bukti: user dibuat dengan password P -> bisa login dengan P (SHA-1 tunggal).
-     * Lalu di-update dengan password P -> kolom PWD jadi sha1(sha1(P)) -> login 401.
-     * Di-update dengan password kosong -> kolom PWD jadi sha1("") -> login 401.
-     *
-     * Penyebabnya ada di JPALifecycleEntityPersister.createRevision(): ia memanggil
-     * this.create(newRevision), dan UserPersister meng-override create() sehingga
-     * password yang SUDAH di-hash oleh updateUsers() di-hash lagi. */
-    userUpdateBreaksPassword:
-      "Deployment backend lama pernah merusak password saat PUT user. Form edit tidak mengirim password dan mempertahankan permission profile. " +
-      "Pastikan backend yang digunakan sudah diperbarui. Gunakan Ubah password untuk endpoint perubahan password khusus.",
-
-    userDeleteNote:
-      "UserPersister.deleteUsers() hanya bisa menghapus baris yang berstatus Ready dengan " +
-      "revisionEffectiveFrom masih kosong. Baris master selalu gagal dan dibalas HTTP 500 " +
-      '("lifecycle.not.allowed.to.delete.revision"), jadi hapus manual di database.',
+    userUpdateBreaksPassword: "Gunakan formulir perubahan password untuk mengganti password.",
+    userDeleteNote: "Penghapusan administrator terakhir akan ditolak oleh server.",
     categoryImmutables: "Immutable saat update: id, createdDate, updatedDate.",
     transaksiImmutables:
       "Immutable saat update: id, createdDate, updatedDate, externalreference, internalreference.",
@@ -351,12 +325,7 @@ export const CFG = {
       "Kedua endpoint login mencari user berdasarkan kolom EMAIL " +
       "(UserPersister.findUserByEmail / fetchUserAccountByEmail). " +
       'Isi "Email / Username" dengan identitas login yang tersimpan pada kolom Email, termasuk username seperti CUSTOMER4.',
-    integrationReplay:
-      "GET /api/v1/integration MENGIRIM ULANG seluruh transaksi yang belum diproses " +
-      "ke settlement engine. Efek samping: bisa jadi banyak. " +
-      "Endpoint ini butuh token JWT - SecurityConfig hanya permitAll untuk " +
-      '"/api/v1/integration/*" (trailing slash), sedangkan path sebenarnya tanpa ' +
-      "trailing slash sehingga tanpa token dijawab 403.",
+    integrationReplay: "API Rust menghitung transaksi tertunda. Pengiriman melalui JMS belum tersedia.",
     loginV2Caveat:
       "Login memakai SessionKernel v2. Jika server membalas HTTP 500, periksa service sesi backend lalu coba lagi.",
     createdDateNull:
@@ -366,9 +335,7 @@ export const CFG = {
       "Satu user bisa punya banyak akun dengan NAMA YANG SAMA. Karena itu pemilih " +
       "akun di topbar bisa dicari, dan akun bernama kembar dikelompokkan agar " +
       "nomor rekening / id-nya terlihat.",
-    userAdminWarning:
-      "Backend tidak membedakan role admin vs user biasa pada /api/v2/user/**. " +
-      "Halaman ini sebaiknya hanya dipakai user/admin yang memang berhak.",
+    userAdminWarning: "Melihat pengguna memerlukan UserAccount View. Perubahan memerlukan UserAccount Approve.",
     fileUploadAuth:
       'Selain JWT, endpoint upload mensyaratkan header "roles" yang nilainya ada di ' +
       'filetransfer.roles, dan header "filter" berformat PARTICIPANT:<nama>.',
@@ -534,7 +501,7 @@ export const CFG = {
           method: "POST",
           path: "/api/v1/transaksikeuangan",
           auth: "jwt",
-          desc: "Buat transaksi. Otomatis mengirim Settlement Instruction lewat JMS.",
+          desc: "Buat transaksi keuangan.",
           params:
             "body: name, description, jenis, nominal, transactionDate, idAkunKeuangan, category:{id}, externalreference",
           returns: "TransaksiKeuanganPO",
@@ -557,8 +524,8 @@ export const CFG = {
         {
           method: "GET",
           path: "/api/v1/integration",
-          auth: "public",
-          desc: "Resend/replay seluruh transaksi yang belum masuk settlement engine.",
+          auth: "JWT + UserAccount Approve",
+          desc: "Hitung transaksi yang belum masuk settlement engine.",
           params: "-",
           returns: '{ "size": "<jumlah transaksi>" }',
           note: "berpotensi berat - gunakan dengan hati-hati",
@@ -672,7 +639,7 @@ export const CFG = {
           path: "/api/v2/user/change-password",
           auth: "jwt",
           desc: "Ubah password melalui endpoint khusus tanpa mengganti assignment permission profile.",
-          params: "JSON: identUser, newPassword",
+          params: "JSON: identUser, newPassword (minimum 12 karakter), currentPassword untuk akun sendiri",
           returns: "UserPO",
         },
         {
@@ -705,7 +672,7 @@ export const CFG = {
             '  "name": "Budi",\n' +
             '  "username": "budi",\n' +
             '  "email": "budi@example.com",\n' +
-            '  "password": "rahasia123",\n' +
+            '  "password": "contoh-password-123",\n' +
             '  "permissionProfiles": [{ "identPermissionProfile": 123 }],\n' +
             '  "lifecycleEntity": { "activationType": { "identActivationType": 1 } }\n' +
             "}",
@@ -740,11 +707,10 @@ export const CFG = {
           path: "/api/v2/user/{id}",
           auth: "jwt",
           desc:
-            "Hapus user (lifecycle delete). Hanya menerima revisi Ready dengan " +
-            "revisionEffectiveFrom kosong - master selalu gagal HTTP 500.",
+            "Hapus pengguna berdasarkan ID dengan izin UserAccount Approve.",
           params: "path: id",
           returns: "true",
-          note: "Hapus manual di database bila master yang dituju.",
+          note: "HTTP 409 jika administrator terakhir akan terhapus.",
         },
       ],
     },
@@ -781,9 +747,9 @@ export const CFG = {
       items: [
         {
           method: "GET",
-          path: "/actuator/health",
-          auth: "jwt",
-          desc: "Health check Spring Boot.",
+          path: "/health/ready",
+          auth: "publik",
+          desc: "Kesiapan API dan koneksi PostgreSQL.",
           params: "-",
           returns: '{ "status": "UP" }',
         },

@@ -1,3 +1,4 @@
+import { defaultApi } from "../src/services/backend.js";
 import { Readable } from "node:stream";
 import { Buffer } from "node:buffer";
 import ai from "../server/ai.js";
@@ -126,7 +127,7 @@ export async function handleRequest(request, env, assets) {
     const origin = request.headers.get('Origin');
     if (origin && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
     let target;
-    try { target = targetUrl(request.headers.get('x-akun-target') || env.AKUN_API_HOST); }
+    try { target = targetUrl(request.headers.get('x-akun-target') || (env.AKUN_API_HOST && defaultApi(env.AKUN_API_HOST))); }
     catch (error) { return json({ error: error.message }, 400); }
     const headers = new Headers(request.headers);
     for (const key of ['host', 'cookie', 'origin', 'referer', 'x-akun-target', 'connection', 'content-length']) headers.delete(key);
@@ -149,7 +150,7 @@ export async function handleRequest(request, env, assets) {
   }
   const response = await assets(request);
   if (!response.headers.get('Content-Type')?.includes('text/html')) return response;
-  const runtime = { mode: 'proxy', appMode: env.AKUN_APP_MODE === 'development' ? 'development' : 'production', proxyPrefix: '/__akun', proxyTargetHeader: 'x-akun-target', defaultHost: env.AKUN_API_HOST || '', dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || '', ai: { enabled: aiConfig(env).enabled, prefix: '/__akun/ai', agentEnabled: env.AKUN_MASTRA_ENABLED === 'true' && typeof env.FINANCE_AGENT?.fetch === 'function' } };
+  const runtime = { mode: 'proxy', appMode: env.AKUN_APP_MODE === 'development' ? 'development' : 'production', proxyPrefix: '/__akun', proxyTargetHeader: 'x-akun-target', defaultHost: defaultApi(env.AKUN_API_HOST), dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || '', ai: { enabled: aiConfig(env).enabled, prefix: '/__akun/ai', agentEnabled: env.AKUN_MASTRA_ENABLED === 'true' && typeof env.FINANCE_AGENT?.fetch === 'function' } };
   const script = '<script>window.__AKUN_RUNTIME__=' + JSON.stringify(runtime).replaceAll('<', '\\u003c') + ';</script>';
   const html = (await response.text()).replace('<!--AKUN_RUNTIME-->', script);
   const headers = new Headers(response.headers);

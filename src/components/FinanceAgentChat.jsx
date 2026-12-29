@@ -5,7 +5,13 @@ import { useApp } from "../store/AppProvider.jsx";
 import { Button, Notice, ErrorBox } from "./ui.jsx";
 import { ChatComposer } from "./ChatComposer.jsx";
 import { RichText } from "./RichText.jsx";
-import { agentFetch, readAgentResponse } from "../services/finance-agent.js";
+import { FinanceProposal } from "./FinanceProposal.jsx";
+import {
+  agentFetch,
+  readAgentResponse,
+  uploadDocument,
+  validateDocument,
+} from "../services/finance-agent.js";
 import { AgentProgress } from "./AgentProgress.jsx";
 
 const prefix = "/__akun/agent";
@@ -27,7 +33,12 @@ export function FinanceAgentChat({ hidden, onClose, onMinimize, onLegacy }) {
       throw new Error(
         "Riwayat percakapan belum dapat dibaca. Coba muat ulang.",
       );
-    setThread({ id, messages: result.messages, revision: crypto.randomUUID() });
+    setThread({
+      id,
+      stage2: !!result.approvalMode,
+      messages: result.messages,
+      revision: crypto.randomUUID(),
+    });
     try {
       localStorage.setItem(storageKey, id);
     } catch {
@@ -90,7 +101,7 @@ export function FinanceAgentChat({ hidden, onClose, onMinimize, onLegacy }) {
   return (
     <aside className="ai-drawer" hidden={hidden} aria-label="Tanya AI">
       <header className="panel-head">
-        <h2>Analisis AI · baca saja</h2>
+        <h2>{thread?.stage2 ? "Tebby AI" : "Analisis AI · baca saja"}</h2>
         <div className="actions">
           <Button onClick={onLegacy} disabled={busy}>
             Chat lama
@@ -106,20 +117,26 @@ export function FinanceAgentChat({ hidden, onClose, onMinimize, onLegacy }) {
       <div className="agent-thread-toolbar">
         <label htmlFor="agent-thread">Percakapan</label>
         <div className="agent-thread-select">
-        <select
-          id="agent-thread"
-          value={thread?.id || ""}
-          disabled={busy || loading}
-          onChange={(event) => void load(false, event.target.value)}
-        >
-          {!threads.length && <option value="">Memuat…</option>}
-          {threads.map((item, index) => (
-            <option key={item.id} value={item.id}>
-              {item.title || "Percakapan"} · {index + 1}
-            </option>
-          ))}
-        </select>
-        <svg className="agent-thread-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+          <select
+            id="agent-thread"
+            value={thread?.id || ""}
+            disabled={busy || loading}
+            onChange={(event) => void load(false, event.target.value)}
+          >
+            {!threads.length && <option value="">Memuat…</option>}
+            {threads.map((item, index) => (
+              <option key={item.id} value={item.id}>
+                {item.title || "Percakapan"} · {index + 1}
+              </option>
+            ))}
+          </select>
+          <svg
+            className="agent-thread-chevron"
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <path d="m4 6 4 4 4-4" />
+          </svg>
         </div>
         <Button onClick={() => void load(true)} disabled={busy || loading}>
           Baru
@@ -135,13 +152,31 @@ export function FinanceAgentChat({ hidden, onClose, onMinimize, onLegacy }) {
         <div className="chat-body agent-history-loading" aria-busy="true">
           <div className="agent-history-status" role="status">
             <span className="agent-progress-orbit" aria-hidden="true" />
-            <div><strong>Memulihkan percakapan…</strong><small>Menyiapkan riwayat pesan Anda.</small></div>
-            <span className="agent-history-dots" aria-hidden="true"><i /><i /><i /></span>
+            <div>
+              <strong>Memulihkan percakapan…</strong>
+              <small>Menyiapkan riwayat pesan Anda.</small>
+            </div>
+            <span className="agent-history-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
           </div>
           <div className="agent-history-skeleton" aria-hidden="true">
-            <div className="agent-history-bubble"><span /><span /><span /></div>
-            <div className="agent-history-bubble is-user"><span /><span /></div>
-            <div className="agent-history-bubble"><span /><span /><span /></div>
+            <div className="agent-history-bubble">
+              <span />
+              <span />
+              <span />
+            </div>
+            <div className="agent-history-bubble is-user">
+              <span />
+              <span />
+            </div>
+            <div className="agent-history-bubble">
+              <span />
+              <span />
+              <span />
+            </div>
           </div>
         </div>
       ) : (
@@ -165,6 +200,10 @@ export function FinanceAgentChat({ hidden, onClose, onMinimize, onLegacy }) {
 
 function AgentThread({ thread, session, hidden, setBusy, onNew, onHistory }) {
   const [question, setQuestion] = useState("");
+  const [file, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState(null);
+  const active = useRef(true);
   const inputRef = useRef(null);
   const bodyRef = useRef(null);
   const chat = useMemo(
@@ -182,6 +221,8 @@ function AgentThread({ thread, session, hidden, setBusy, onNew, onHistory }) {
           prepareSendMessagesRequest: ({ messages, trigger, messageId }) => ({
             body: {
               threadId: thread.id,
+              attachmentId: messages.findLast((m) => m.role === "user")
+                ?.metadata?.attachment?.id,
               messages: [
                 messages.findLast((message) => message.role === "user"),
               ],
@@ -202,42 +243,75 @@ function AgentThread({ thread, session, hidden, setBusy, onNew, onHistory }) {
   const { messages, sendMessage, status, error, stop, regenerate } = useChat({
     chat,
   });
-  const busy = status === "submitted" || status === "streaming";
+  const busy = uploading || status === "submitted" || status === "streaming";
   const submitLock = useRef(false);
   useEffect(() => {
     setBusy(busy);
   }, [busy, setBusy]);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
       void chat.stop();
       setBusy(false);
-    },
-    [chat, setBusy],
-  );
+    };
+  }, [chat, setBusy]);
   useEffect(() => {
     bodyRef.current?.scrollTo({
       top: bodyRef.current.scrollHeight,
       behavior: "instant",
     });
   }, [messages, status]);
-  const submit = () => {
-    const text = question.trim();
+  function attach(document) {
+    setUploadError(null);
+    try {
+      validateDocument(document);
+      setFile(document);
+    } catch (failure) {
+      setFile(null);
+      setUploadError(failure);
+    }
+  }
+  const submit = async () => {
+    const text = question.trim() || (file ? "Ringkas dokumen ini." : "");
     if (!text || busy || submitLock.current) return;
     submitLock.current = true;
-    setQuestion("");
-    void sendMessage({ text })
-      .catch(() => {})
-      .finally(() => {
-        submitLock.current = false;
+    setUploadError(null);
+    try {
+      setUploading(!!file);
+      const attachment = file
+        ? await uploadDocument(session, thread.id, file)
+        : null;
+      if (!active.current) {
+        if (attachment)
+          await agentFetch(
+            session,
+            `/threads/${thread.id}/attachments/${attachment.id}`,
+            { method: "DELETE" },
+          );
+        return;
+      }
+      setUploading(false);
+      setFile(null);
+      setQuestion("");
+      await sendMessage({
+        text,
+        metadata: attachment ? { attachment } : undefined,
       });
+    } catch (failure) {
+      if (active.current) setUploadError(failure);
+    } finally {
+      if (active.current) setUploading(false);
+      submitLock.current = false;
+    }
   };
   return (
     <>
       <div className="chat-body" ref={bodyRef}>
         <Notice>
-          Ringkasan memakai data rekening Anda. Mode ini tidak membuat atau
-          mengubah transaksi. Saran bersifat umum, bukan nasihat keuangan
-          profesional.
+          {thread.stage2
+            ? "Periksa usulan sebelum menyetujui perubahan. Lampiran JPG, PNG atau PDF teks hingga 5 MB diproses AI. Teks lampiran disimpan hingga 7 hari."
+            : "Mode baca saja. Asisten dapat merangkum data rekening Anda."}
         </Notice>
         <div role="log" aria-live="polite" aria-relevant="additions text">
           {messages.map((message) => (
@@ -246,9 +320,20 @@ function AgentThread({ thread, session, hidden, setBusy, onNew, onHistory }) {
               key={message.id}
             >
               <strong>{message.role === "user" ? "Anda" : "AI"}</strong>
+              {message.metadata?.attachment?.name && (
+                <p>Lampiran · {message.metadata.attachment.name}</p>
+              )}
               {message.parts.map((part, index) =>
                 part.type === "text" ? (
                   <RichText key={index} text={part.text} />
+                ) : part.type === "tool-prepare_finance_change" &&
+                  part.output?.proposalId ? (
+                  <FinanceProposal
+                    key={part.output.proposalId}
+                    proposal={part.output}
+                    threadId={thread.id}
+                    busy={busy}
+                  />
                 ) : part.type.startsWith("tool-") ? (
                   <p key={index} className="muted">
                     {part.state === "output-available"
@@ -258,23 +343,31 @@ function AgentThread({ thread, session, hidden, setBusy, onNew, onHistory }) {
                         : "Mengambil data…"}
                     {part.type === "tool-get_spending_summary"
                       ? " · Ringkasan pengeluaran"
-                      : " · Daftar transaksi"}
+                      : part.type === "tool-prepare_finance_change"
+                        ? " · Usulan perubahan"
+                        : " · Data keuangan"}
                   </p>
                 ) : null,
               )}
             </article>
           ))}
         </div>
-        {busy && <AgentProgress status={status} messages={messages} hidden={hidden} />}
+        {uploading && <p role="status">Memproses lampiran…</p>}
+        {uploadError && <ErrorBox error={uploadError} />}
+        {busy && !uploading && (
+          <AgentProgress status={status} messages={messages} hidden={hidden} />
+        )}
         {error && <ErrorBox error={error} />}
         <div className="actions agent-chat-actions">
-          {busy ? (
-            <Button onClick={() => void stop()}>Hentikan jawaban</Button>
-          ) : (
-            messages.some((message) => message.role === "assistant") && (
-              <Button onClick={() => void regenerate()}>Ulangi jawaban</Button>
-            )
-          )}
+          {busy
+            ? !uploading && (
+                <Button onClick={() => void stop()}>Hentikan jawaban</Button>
+              )
+            : messages.some((message) => message.role === "assistant") && (
+                <Button onClick={() => void regenerate()}>
+                  Ulangi jawaban
+                </Button>
+              )}
         </div>
       </div>
       <ChatComposer
@@ -286,9 +379,15 @@ function AgentThread({ thread, session, hidden, setBusy, onNew, onHistory }) {
         hasPending={false}
         accountsLoading={false}
         enabled
-        visionEnabled={false}
+        visionEnabled={thread.stage2}
+        documentMode={thread.stage2}
         accounts={[]}
-        attachment={null}
+        attachment={file}
+        attachReceipt={attach}
+        removeAttachment={() => {
+          setFile(null);
+          setUploadError(null);
+        }}
         toolApprovals={[]}
         examples={[
           "Berapa pengeluaran bulan lalu?",
@@ -302,4 +401,3 @@ function AgentThread({ thread, session, hidden, setBusy, onNew, onHistory }) {
     </>
   );
 }
-

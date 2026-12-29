@@ -6,7 +6,10 @@ const nextThread = "22222222-2222-4222-8222-222222222222";
 const savedThreadKey =
   "fintrack.ai.thread:http://fixture.invalid:agent@example.test";
 
-async function setupAgent(page, { malformedHistory = false } = {}) {
+async function setupAgent(
+  page,
+  { stage2 = false, malformedHistory = false } = {},
+) {
   const calls = [],
     errors = [],
     unexpectedWrites = [];
@@ -55,7 +58,10 @@ async function setupAgent(page, { malformedHistory = false } = {}) {
         path: pathname,
         method: request.method(),
         headers: request.headers(),
-        body: request.postData() ? request.postDataJSON() : null,
+        body:
+          request.postData() && !pathname.endsWith("/attachments")
+            ? request.postDataJSON()
+            : null,
       });
       if (pathname === "/__akun/agent/threads" && request.method() === "GET")
         return json({
@@ -68,6 +74,40 @@ async function setupAgent(page, { malformedHistory = false } = {}) {
         created = true;
         return json({ threadId: nextThread });
       }
+      if (stage2 && pathname.endsWith("/attachments"))
+        return json(
+          { id: "document-id", name: "receipt.jpg", ready: true },
+          201,
+        );
+      if (stage2 && pathname.endsWith("/actions/proposal-id"))
+        return json(
+          request.method() === "GET"
+            ? { status: "pending" }
+            : { status: "applied", message: "Tersimpan." },
+        );
+      if (stage2 && pathname === `/__akun/agent/threads/${firstThread}`)
+        return json({
+          approvalMode: "ask",
+          messages: [
+            {
+              id: "proposal",
+              role: "assistant",
+              parts: [
+                {
+                  type: "tool-prepare_finance_change",
+                  state: "output-available",
+                  toolCallId: "proposal",
+                  output: {
+                    proposalId: "proposal-id",
+                    title: "Buat rekening",
+                    tool: "create_account",
+                    summary: [{ label: "Nama", value: "Utama" }],
+                  },
+                },
+              ],
+            },
+          ],
+        });
       if (pathname === `/__akun/agent/threads/${firstThread}`)
         return json({
           messages: brokenHistory
@@ -143,7 +183,7 @@ async function setupAgent(page, { malformedHistory = false } = {}) {
   const drawer = page.getByRole("complementary", { name: "Tanya AI" });
   await expect(
     drawer.getByRole("heading", {
-      name: "Analisis AI · baca saja",
+      name: stage2 ? "Tebby AI" : "Analisis AI · baca saja",
       exact: true,
     }),
   ).toBeVisible();
@@ -278,4 +318,40 @@ test("agent streams bounded AI SDK fixture frames and sends only the latest user
   ).toBeEnabled();
   expect(state.errors).toEqual([]);
   expect(state.unexpectedWrites).toEqual([]);
+});
+
+test("Tebby stage 2 shows a proposal, waits for approval and sends the attachment ID", async ({
+  page,
+}) => {
+  const state = await setupAgent(page, { stage2: true });
+  const decisions = () =>
+    state.calls.filter(
+      (c) => c.path.endsWith("/actions/proposal-id") && c.method === "POST",
+    );
+  const approve = state.drawer.getByRole("button", {
+    name: "Setujui dan simpan",
+  });
+  await expect(approve).toBeEnabled();
+  expect(decisions()).toHaveLength(0);
+  await approve.click();
+  await expect(state.drawer.getByText("Tersimpan.")).toBeVisible();
+  expect(decisions().map((c) => c.body)).toEqual([{ decision: "approve" }]);
+  await state.drawer.locator("input[type=file]").setInputFiles({
+    name: "receipt.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("fixture"),
+  });
+  await state.drawer
+    .getByLabel("Pertanyaan", { exact: true })
+    .fill("Ringkas struk");
+  await state.drawer
+    .getByRole("button", { name: "Tanya ↵", exact: true })
+    .click();
+  await expect(
+    state.drawer.getByText("Ringkasan fixture berhasil dibaca."),
+  ).toBeVisible();
+  expect(
+    state.calls.find((c) => c.path.endsWith("/chat")).body.attachmentId,
+  ).toBe("document-id");
+  expect(state.errors).toEqual([]);
 });

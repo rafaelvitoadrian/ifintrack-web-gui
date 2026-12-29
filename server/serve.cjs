@@ -133,7 +133,7 @@ Urutan prioritas (yang paling tinggi menang):
 Key yang dibaca dari file config:
   server.port                 = 3000
   server.address              = 0.0.0.0
-  akun.api.default-host       = 192.168.100.210:9090
+  akun.api.default-host       = https://api-ifintrack.rafaelvito.online
 
 Konfigurasi AI dibaca dari file env TERPISAH (ai.*), example:
   ai.enabled=true
@@ -193,7 +193,7 @@ const DEFAULT_API = normalizeHost(
       cfg,
       process.env,
       ["akun.api.default-host", "AKUN_API_HOST", "api.host", "api-host"],
-      "http://192.168.100.210:9090",
+      "https://api-ifintrack.rafaelvito.online",
     ),
 );
 const APP_MODE = String(

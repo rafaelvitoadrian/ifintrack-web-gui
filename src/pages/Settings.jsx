@@ -92,10 +92,11 @@ export default function Settings() {
                   !(await dialogs.confirm({
                     title: "Ganti host API",
                     message:
-                      "Token sesi ini akan dipakai pada host baru. Lanjutkan?",
+                      "Anda perlu masuk kembali di server baru. Lanjutkan?",
                   }))
                 )
                   return false;
+                if (host !== session.host) logout();
                 updateSession({ host });
                 refresh();
                 notify("Host API disimpan.");
@@ -106,14 +107,10 @@ export default function Settings() {
                 Test koneksi
               </Button>
               <Button disabled={!!busy} onClick={() => check("health")}>
-                Health check (lambat)
+                Status API
               </Button>
             </div>
-            {busy && (
-              <p role="status">
-                Memeriksa… health check dapat memerlukan satu menit.
-              </p>
-            )}
+            {busy && <p role="status">Memeriksa koneksi…</p>}
             {error && <ErrorBox error={error} />}
             {result && <Json value={result} />}
           </div>
