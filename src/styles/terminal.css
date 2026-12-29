@@ -737,7 +737,6 @@ summary {
   border-color: var(--line);
   background: var(--raised);
   color: var(--accent);
-  box-shadow: inset 2px 0 var(--accent);
 }
 .nav-icon {
   font-size: 17px;
@@ -1244,56 +1243,6 @@ summary {
 .notes-list li {
   margin-bottom: 12px;
 }
-.login {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 440px;
-  align-items: center;
-  gap: 80px;
-  max-width: 1180px;
-  min-height: 100vh;
-  padding: 55px;
-  margin: auto;
-}
-.login-intro .brand {
-  padding: 0;
-  margin-bottom: 80px;
-}
-.login-intro .eyebrow {
-  color: var(--accent);
-}
-.login-intro h1 {
-  font-size: 46px;
-  line-height: 1.17;
-  font-weight: 500;
-  margin: 20px 0;
-  letter-spacing: -1.8px;
-}
-.login-intro > p {
-  max-width: 350px;
-  color: var(--muted);
-  font-size: 15px;
-}
-.login-lines {
-  margin: 40px 0 65px;
-  display: grid;
-  gap: 0;
-  font: 11px var(--mono);
-  color: var(--muted);
-}
-.login-lines span {
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
-}
-.login-card {
-  border: 1px solid var(--line);
-  background: var(--panel);
-}
-.login-card .panel-head span {
-  font: 9px var(--mono);
-}
-.login-card .panel-body {
-  padding: 28px;
-}
 @media (max-width: 1200px) {
   .shell {
     grid-template-columns: 185px minmax(0, 1fr);
@@ -1330,14 +1279,6 @@ summary {
   }
   .page-head h1 {
     font-size: 23px;
-  }
-  .login {
-    padding: 35px;
-    gap: 35px;
-    grid-template-columns: 1fr 390px;
-  }
-  .login-intro h1 {
-    font-size: 34px;
   }
 }
 @media (max-width: 760px) {
@@ -1438,29 +1379,6 @@ summary {
   }
   .dialog-body {
     padding: 16px;
-  }
-  .login {
-    display: block;
-    padding: 24px 16px;
-    max-width: 470px;
-  }
-  .login-intro .brand {
-    margin-bottom: 20px;
-  }
-  .login-intro h1 {
-    font-size: 30px;
-    margin: 12px 0;
-  }
-  .login-intro > p,
-  .login-lines,
-  .login-intro > .muted {
-    display: none;
-  }
-  .login-card {
-    margin-top: 24px;
-  }
-  .login-card .panel-body {
-    padding: 20px;
   }
   .account-option {
     flex-wrap: wrap;
@@ -1795,7 +1713,7 @@ html:has(.terminal[data-theme="light"]) { scrollbar-color: #9aaaba #edf1f5; }
 @media (prefers-reduced-motion: reduce) { .agent-history-dots i, .agent-history-bubble span { animation: none; } }
 .agent-notice { padding: 10px 14px; }
 .agent-chat-actions { margin-top: 12px; }
-.agent-progress { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-left: 2px solid var(--accent); border-radius: 8px; background: var(--raised); }
+.agent-progress { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
 .agent-progress-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text); }
 .agent-progress-orbit { width: 14px; height: 14px; flex-shrink: 0; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: agent-progress-spin 1s linear infinite; }
 .agent-progress .ai-activity { margin: 10px 0 6px; }

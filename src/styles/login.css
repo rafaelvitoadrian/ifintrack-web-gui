@@ -1,0 +1,209 @@
+.fin-login {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.login-intro {
+  background: var(--brand-primary) url("../assets/valley.svg") center bottom /
+    100% auto no-repeat;
+  color: var(--cream);
+  padding: clamp(40px, 6vh, 84px) 5.5vw min(34vw, 70vh);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7vh;
+}
+.login-intro .fin-brand {
+  --logo-primary: var(--cream);
+  --logo-secondary: var(--brand-accent);
+  padding: 0;
+}
+.login-intro .fin-brand > span {
+  color: var(--cream);
+  font-size: 22px;
+}
+.login-intro .fin-brand small {
+  color: #cee1d4;
+  font-size: 9px;
+}
+.login-intro .fin-brand-mark {
+  width: 43px;
+  height: 45px;
+}
+.terminal .login-copy h1 {
+  color: var(--cream);
+  font-weight: 580;
+  font-size: clamp(32px, 4.1vw, 82px);
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+}
+.login-copy h1 span {
+  color: var(--brand-gold);
+}
+.login-copy p {
+  max-width: 38ch;
+  font-size: clamp(16px, 1.25vw, 20px);
+  line-height: 1.6;
+  margin-top: 22px;
+  color: #deeadd;
+}
+.login-card {
+  align-self: center;
+  justify-self: center;
+  width: min(418px, 82%);
+  padding: 44px 0;
+  min-width: 0;
+}
+.terminal .login-card h2 {
+  font-size: clamp(27px, 2.4vw, 36px);
+  font-weight: 670;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+.login-card > p {
+  color: var(--muted);
+  margin: 10px 0 36px;
+  font-size: 16px;
+}
+.login-card form {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.login-card .field label {
+  font-size: 14px;
+  color: var(--text);
+  line-height: 20px;
+  margin: 0;
+}
+.login-card .field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.login-card .field input {
+  height: 52px;
+  font-size: 16px;
+  padding: 0 15px;
+  background: var(--panel);
+  border-color: color-mix(in srgb, var(--muted) 48%, var(--panel));
+}
+.login-card input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+  font-size: 15px;
+}
+.login-card .field input[aria-invalid="true"] {
+  border-color: var(--negative);
+}
+.login-card small {
+  font-size: 13px;
+}
+.login-password {
+  position: relative;
+}
+.login-password .field input {
+  padding-right: 52px;
+}
+.login-password .login-reveal {
+  position: absolute;
+  top: 32px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+}
+.login-card .button.primary {
+  min-height: 52px;
+  font-size: 16px;
+  gap: 12px;
+  margin-top: 6px;
+}
+.login-connection {
+  color: var(--muted);
+}
+.login-connection summary {
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
+  min-height: 44px;
+}
+.login-connection summary::-webkit-details-marker {
+  display: none;
+}
+.login-connection svg {
+  flex-shrink: 0;
+}
+.login-connection span {
+  overflow-wrap: anywhere;
+}
+.login-connection[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.login-connection > div {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  margin: 12px 0;
+}
+.login-connection .field input,
+.login-connection .button {
+  height: 44px;
+  font-size: 13px;
+}
+.login-connection p {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 801px) and (min-aspect-ratio: 5/3) {
+  .login-intro {
+    padding-bottom: 48vh;
+    gap: 5vh;
+    background-size: 100% auto;
+    background-position: center calc(100% + 33.75vw - 48vh);
+  }
+}
+@media (max-width: 800px) {
+  .fin-login {
+    display: block;
+  }
+  .login-intro {
+    background-size: 100% auto;
+    background-position: center 50px;
+    height: clamp(224px, 65vw, 350px);
+    padding: 24px 6vw;
+  }
+  .login-copy {
+    display: none;
+  }
+  .login-card {
+    width: min(418px, 88%);
+    margin: auto;
+    padding: 38px 0 24px;
+  }
+  .login-card > p {
+    font-size: 14px;
+    margin-bottom: 28px;
+  }
+  .login-intro .fin-brand > span {
+    font-size: 18px;
+  }
+  .login-intro .fin-brand small {
+    font-size: 8px;
+  }
+  .login-intro .fin-brand-mark {
+    width: 34px;
+  }
+  .login-connection > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

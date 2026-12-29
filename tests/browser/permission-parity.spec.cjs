@@ -690,7 +690,7 @@ test("login preserves its chosen mode and reads session grants before protected 
   await page.getByLabel("Email / Username").fill("test@example.com");
   await page.getByLabel("Password", { exact: true }).fill("fixture-secret");
   await page
-    .getByRole("button", { name: "Masuk ke IFINTRACK →", exact: true })
+    .getByRole("button", { name: "Masuk ke IFINTRACK", exact: true })
     .click();
   await expect(page.getByRole("heading", { name: /^Halo,/ })).toBeVisible();
   const login = requests.findIndex((r) => r.path === "/api/v1/user/loginv2");
@@ -889,11 +889,11 @@ test("financial View keeps dashboard and transaction details without create or e
   });
   await expect(page.getByRole("heading", { name: /^Halo,/ })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "+ Catat transaksi", exact: true }),
+    page.getByRole("button", { name: /Catat transaksi/i }),
   ).toHaveCount(0);
   await nav(page, "Transaksi");
   await expect(
-    page.getByRole("button", { name: "+ Catat transaksi", exact: true }),
+    page.getByRole("button", { name: /Catat transaksi/i }),
   ).toHaveCount(0);
   await page
     .getByRole("row")
@@ -1232,20 +1232,22 @@ test("User Roles can search role names and assigned users without fetching users
   expect(runtimeErrors).toEqual([]);
 });
 
-test("role membership search stays unavailable without UserAccount View", async ({
+test("role membership and role data remain unavailable without UserAccount View", async ({
   page,
 }) => {
   const { requests } = await setup(page, {
     grants: { UserRoleManagement: "View" },
   });
-  await expect(page.locator("#workspace h1")).toHaveText("User Roles");
-  await expect(
-    page.getByRole("option", { name: "Username", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("option", { name: "Email", exact: true }),
-  ).toBeDisabled();
-  expect(requests.some((r) => r.path === "/api/v2/user")).toBe(false);
+  // The Rust security read routes require UserAccount View for role lists too.
+  await expect(page.getByText(/Belum ada menu yang dapat diakses/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "User Roles" })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: "Username" })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: "Email" })).toHaveCount(0);
+  expect(requests.some(({ path }) =>
+    path === "/api/v2/user" ||
+    path === "/api/v2/user/fetchUserRoles" ||
+    path.startsWith("/api/v2/user/getUserRoles/")
+  )).toBe(false);
 });
 
 test("Audit Event ID and Limit keep a visible gap on desktop, tablet and mobile", async ({

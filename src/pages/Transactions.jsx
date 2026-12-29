@@ -3,8 +3,8 @@ import { API } from "../services/api.js";
 import { CFG } from "../services/config.js";
 import { useApp } from "../store/AppProvider.jsx";
 import { useAccountData } from "../hooks/useAccountData.js";
-import { fmtDateTime, toDateTimeLocal } from "../utils/format.js";
-import { transactionPayload } from "../utils/transactions.js";
+import { fmtDateTime } from "../utils/format.js";
+import { useTransactionEditor } from "../hooks/useTransactionEditor.js";
 import {
   Button,
   DataTable,
@@ -59,7 +59,7 @@ export function transactionColumns(categories = [], action) {
   ];
 }
 export default function Transactions() {
-  const { account, tabs, refresh, notify, can } = useApp();
+  const { account, tabs, notify, can } = useApp();
   const resource = useAccountData();
   const dialogs = useDialogs();
   const [query, setQuery] = useState(tabs.active.params?.query || "");
@@ -77,95 +77,7 @@ export default function Transactions() {
     categories = [],
     categoryError,
   } = resource.data || {};
-  function edit(row) {
-    if (!can("transaksi", "initiate")) return;
-    dialogs.form({
-      permission: "transaksi",
-      title: row
-        ? `Edit transaksi ${CFG.development ? `#${row.id}` : row.name}`
-        : "Catat Transaksi",
-      note: CFG.development
-        ? row
-          ? CFG.notes.transaksiImmutables
-          : "Transaksi akan diteruskan ke settlement engine setelah tersimpan."
-        : null,
-      fields: [
-        ...(row
-          ? [
-              {
-                name: "internalreference",
-                label: "Referensi internal",
-                readonly: true,
-                value: row.internalreference || "",
-              },
-            ]
-          : []),
-        {
-          name: "name",
-          label: "Nama transaksi",
-          required: true,
-          value: row?.name || "",
-        },
-        {
-          name: "description",
-          label: "Keterangan",
-          type: "textarea",
-          value: row?.description || "",
-        },
-        {
-          name: "jenis",
-          label: "Jenis",
-          type: "select",
-          required: true,
-          value: row?.jenis || 1,
-          options: CFG.direction,
-        },
-        {
-          name: "category_id",
-          label: "Kategori",
-          type: "select",
-          value: row?.category?.id || "",
-          options: [
-            { value: "", label: "Tanpa kategori" },
-            ...categories.map((category) => ({
-              value: category.id,
-              label: `${category.category_name} (${Number(category.category_type) === 1 ? "CREDIT" : "DEBIT"})`,
-            })),
-          ],
-        },
-        {
-          name: "nominal",
-          label: "Nominal",
-          type: "number",
-          required: true,
-          step: "any",
-          min: row ? undefined : 0,
-          value: row?.nominal ?? "",
-        },
-        {
-          name: "transactionDate",
-          label: "Tanggal transaksi",
-          type: "datetime-local",
-          required: true,
-          value: toDateTimeLocal(row?.transactionDate || new Date()),
-        },
-        {
-          name: "externalreference",
-          label: "Referensi eksternal",
-          readonly: !!row,
-          value: row?.externalreference || "",
-        },
-      ],
-      onSubmit: async (values) => {
-        const payload = transactionPayload(values, account.id, row);
-        if (row) await API.updateTransaksi(payload);
-        else await API.createTransaksi(payload);
-        refresh();
-        resource.reload();
-        notify("Transaksi berhasil disimpan.");
-      },
-    });
-  }
+  const edit = useTransactionEditor(resource);
   async function detail(row) {
     let record = row;
     let warning = "";

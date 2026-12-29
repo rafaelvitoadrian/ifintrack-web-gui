@@ -5,7 +5,7 @@ import { CFG } from "../services/config.js";
 import { normalizeHost } from "../store/session.js";
 import { useApp } from "../store/AppProvider.jsx";
 import { Button, ErrorBox, Field } from "../components/ui.jsx";
-import { Brand, BrandMark, Icon } from "../components/Icon.jsx";
+import { Brand, Icon } from "../components/Icon.jsx";
 export default function Login() {
   const { session, updateSession, notify } = useApp();
   const [host, setHost] = useState(() => defaultApi(session.host));
@@ -17,6 +17,7 @@ export default function Login() {
   const [ping, setPing] = useState("");
   const [error, setError] = useState(null);
   const [errors, setErrors] = useState({});
+  const serverRef = useRef(null);
   const passwordRef = useRef(null);
   async function test() {
     if (pingBusy || !host.trim()) {
@@ -42,6 +43,7 @@ export default function Login() {
     if (!identity.trim()) next.identity = "Isi email / username.";
     if (!password) next.password = "Isi password.";
     setErrors(next);
+    if (next.host) serverRef.current.open = true;
     if (Object.keys(next).length) return;
     setBusy(true);
     setError(null);
@@ -68,73 +70,32 @@ export default function Login() {
     }
   }
   return (
-    <main className="login fin-login">
+    <main className="fin-login">
       <section className="login-intro">
         <Brand />
-        <div className="eyebrow">KEUANGAN YANG LEBIH TERARAH</div>
-        <h1>
-          Kelola keuanganmu
-          <br />
-          dengan lebih mudah,
-          <br />
-          setiap hari.
-        </h1>
-        <p>
-          Catat, pantau, dan pahami perjalanan finansialmu. Langkah baik dimulai
-          dari sini.
-        </p>
-        <div className="login-lines" aria-hidden="true">
-          <span>
-            <Icon name="akun" size={18} /> Semua kantong dalam satu tempat
-          </span>
-          <span>
-            <Icon name="transaksi" size={18} /> Setiap transaksi lebih tertata
-          </span>
-          <span>
-            <Icon name="report" size={18} /> Kenali kebiasaan, rencanakan
-            langkah
-          </span>
-        </div>
-        <div className="fin-login-art" aria-hidden="true">
-          <div>
-            <BrandMark />
-          </div>
-          <span>
-            Lebih sadar hari ini.
+        <div className="login-copy">
+          <h1>
+            Satu tempat untuk
             <br />
-            Lebih siap esok hari.
-          </span>
+            <span>semua kantongmu.</span>
+          </h1>
+          <p>
+            Catat transaksi, pantau saldo, dan kenali pola pengeluaranmu dari
+            hari ke hari.
+          </p>
         </div>
       </section>
       <section className="login-card">
-        <div className="panel-head">
-          <h2>Selamat datang kembali</h2>
-        </div>
-        <form onSubmit={login} noValidate className="panel-body stack">
-          <Field label="Server API" error={errors.host}>
-            <input
-              value={host}
-              autoComplete="off"
-              placeholder="host:port"
-              onChange={(event) => setHost(event.target.value)}
-            />
-          </Field>
-          <Button onClick={test} disabled={pingBusy || busy}>
-            {pingBusy ? "Menguji…" : "Test koneksi"}
-          </Button>
-          {ping && (
-            <p role="status" className="muted">
-              {ping}
-            </p>
-          )}
-          <Field
-            label="Email / Username"
-            error={errors.identity}
-            help="Gunakan identitas email yang terdaftar di service."
-          >
+        <h2>Selamat datang kembali</h2>
+        <p>Masuk untuk melihat ringkasan keuanganmu.</p>
+        <form onSubmit={login} noValidate>
+          <Field label="Email / Username" error={errors.identity}>
             <input
               value={identity}
+              placeholder="Email atau username"
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               onChange={(event) => {
                 setIdentity(event.target.value);
                 setError(null);
@@ -142,42 +103,78 @@ export default function Login() {
               }}
             />
           </Field>
-          <Field label="Password" error={errors.password}>
-            <input
-              ref={passwordRef}
-              value={password}
-              type={visible ? "text" : "password"}
-              autoComplete="current-password"
-              onChange={(event) => {
-                setPassword(event.target.value);
-                setError(null);
-                setErrors({});
-              }}
-            />
-          </Field>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={visible}
-              onChange={(event) => setVisible(event.target.checked)}
-            />
-            Tampilkan password
-          </label>
-          {error && (
-            <>
-              <ErrorBox
-                error={
-                  error.code === "INVALID_CREDENTIALS" && !CFG.development
-                    ? { message: error.message }
-                    : error
-                }
+          <div className="login-password">
+            <Field label="Password" error={errors.password}>
+              <input
+                ref={passwordRef}
+                value={password}
+                placeholder="Masukkan password"
+                type={visible ? "text" : "password"}
+                autoComplete="current-password"
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setError(null);
+                  setErrors({});
+                }}
               />
-            </>
+            </Field>
+            <Button
+              className="login-reveal"
+              aria-label={
+                visible ? "Sembunyikan password" : "Tampilkan password"
+              }
+              onClick={() => setVisible(!visible)}
+            >
+              <Icon name={visible ? "eyeOff" : "eye"} />
+            </Button>
+          </div>
+          {error && (
+            <ErrorBox
+              error={
+                error.code === "INVALID_CREDENTIALS" && !CFG.development
+                  ? { message: error.message }
+                  : error
+              }
+            />
           )}
           <Button type="submit" variant="primary" disabled={busy}>
-            {busy ? "Memeriksa…" : "Masuk ke IFINTRACK →"}
+            {busy ? (
+              "Memeriksa…"
+            ) : (
+              <>
+                Masuk ke IFINTRACK <Icon name="arrow" size={18} />
+              </>
+            )}
           </Button>
-          <p className="muted">Sesi mengikuti masa berlaku token server.</p>
+          <details className="login-connection" ref={serverRef}>
+            <summary title="Pengaturan server">
+              <Icon name="server" size={17} />
+              <span>{host || "Pengaturan server"}</span>
+              <Icon name="down" size={16} />
+            </summary>
+            <div>
+              <Field label="Server API" error={errors.host}>
+                <input
+                  value={host}
+                  autoComplete="off"
+                  placeholder="https://server"
+                  onChange={(event) => {
+                    setHost(event.target.value);
+                    setPing("");
+                    setErrors({ ...errors, host: null });
+                  }}
+                />
+              </Field>
+              <Button onClick={test} disabled={pingBusy || busy}>
+                {pingBusy ? "Menguji…" : "Uji koneksi"}
+              </Button>
+            </div>
+            {ping && (
+              <p role="status" className="muted">
+                {ping}
+              </p>
+            )}
+          </details>
         </form>
       </section>
     </main>

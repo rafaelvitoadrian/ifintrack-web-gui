@@ -138,7 +138,6 @@ export function Shell({ children }) {
           >
             <Icon name="ai" />
             <span>Asisten AI</span>
-            <span className="fin-badge">AI</span>
           </Button>
         </section>
         {secondary.some(canRoute) && (
@@ -150,19 +149,6 @@ export function Shell({ children }) {
         {canRoute("pengaturan") && <section>{navButton("pengaturan")}</section>}
       </nav>
       <div className="fin-sidebar-bottom">
-        <div className="fin-sidebar-quote">
-          <Icon name="insight" />
-          <p>
-            Langkah kecil hari ini,
-            <br />
-            <strong>masa depan lebih baik.</strong>
-          </p>
-          <div className="fin-leaves" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </div>
-        </div>
         <Button
           className="fin-theme"
           onClick={() =>
@@ -218,7 +204,7 @@ export function Shell({ children }) {
               type="search"
               ref={searchRef}
               aria-label="Pencarian cepat"
-              placeholder="Cari transaksi, kantong, atau halaman…"
+              placeholder="Cari transaksi atau menu…"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
@@ -297,97 +283,101 @@ export function Shell({ children }) {
             </Button>
           </div>
         </header>
-        <div className="fin-context">
-          {permissionsReady && accounts.data && <AccountPicker />}
-          <div className="fin-context-actions">
-            <span className="fin-sync">
-              <span
-                className={`status-dot ${last && !last.ok ? "failed" : ""}`}
-              />
-              {accounts.loading
-                ? "Memuat kantong"
-                : last
-                  ? last.ok
-                    ? "Tersinkron"
-                    : "Koneksi bermasalah"
-                  : "Menunggu sinkronisasi"}
-            </span>
-            {can("log") && (
-              <Button onClick={() => setLogOpen(!logOpen)}>
-                Log {logs.length}
-              </Button>
-            )}
+        <div className="fin-workbar">
+          <div className="fin-context">
+            {permissionsReady && accounts.data && <AccountPicker />}
+            <div className="fin-context-actions">
+              <span className="fin-sync">
+                <span
+                  className={`status-dot ${last && !last.ok ? "failed" : ""}`}
+                />
+                {accounts.loading
+                  ? "Memuat kantong"
+                  : last
+                    ? last.ok
+                      ? "Tersinkron"
+                      : "Koneksi bermasalah"
+                    : "Menunggu sinkronisasi"}
+              </span>
+              {can("log") && (
+                <Button onClick={() => setLogOpen(!logOpen)}>
+                  Log {logs.length}
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
-        <div className="tabs fin-tabs" aria-label="Tab workspace">
-          <div role="tablist" aria-label="Halaman terbuka">
-            {visibleTabs.map((tab, index) => (
-              <div
-                className={`tab ${tab.id === tabs.activeId ? "active" : ""}`}
-                key={tab.id}
-              >
-                <button
-                  ref={tab.id === tabs.activeId ? activeTabRef : undefined}
-                  role="tab"
-                  tabIndex={tab.id === tabs.activeId ? 0 : -1}
-                  aria-selected={tab.id === tabs.activeId}
-                  aria-controls="workspace"
-                  aria-label={`${labels[tab.route]} · ${tabAccountLabel(tab)}`}
-                  title={`${labels[tab.route]} · ${tabAccountLabel(tab)}`}
-                  onClick={() =>
-                    tabs.dispatch({ type: "activate", id: tab.id })
-                  }
-                  onKeyDown={(event) => {
-                    const move =
-                      event.key === "ArrowRight"
-                        ? 1
-                        : event.key === "ArrowLeft"
-                          ? -1
-                          : 0;
-                    if (move || event.key === "Home" || event.key === "End") {
-                      event.preventDefault();
-                      const next =
-                        event.key === "Home"
-                          ? visibleTabs[0]
-                          : event.key === "End"
-                            ? visibleTabs.at(-1)
-                            : visibleTabs[
-                                (index + move + visibleTabs.length) %
-                                  visibleTabs.length
-                              ];
-                      tabs.dispatch({ type: "activate", id: next.id });
-                      requestAnimationFrame(() =>
-                        activeTabRef.current?.focus(),
-                      );
-                    }
-                  }}
+          <div className="tabs fin-tabs" aria-label="Tab workspace">
+            <div role="tablist" aria-label="Halaman terbuka">
+              {visibleTabs.map((tab, index) => (
+                <div
+                  className={`tab ${tab.id === tabs.activeId ? "active" : ""}`}
+                  key={tab.id}
                 >
-                  {labels[tab.route]}
-                  <small>{tabAccountLabel(tab)}</small>
-                </button>
-                {visibleTabs.length > 1 && (
-                  <Button
-                    aria-label={`Tutup tab ${labels[tab.route]} · ${tabAccountLabel(tab)}`}
-                    onClick={() => tabs.dispatch({ type: "close", id: tab.id })}
+                  <button
+                    ref={tab.id === tabs.activeId ? activeTabRef : undefined}
+                    role="tab"
+                    tabIndex={tab.id === tabs.activeId ? 0 : -1}
+                    aria-selected={tab.id === tabs.activeId}
+                    aria-controls="workspace"
+                    aria-label={`${labels[tab.route]} · ${tabAccountLabel(tab)}`}
+                    title={`${labels[tab.route]} · ${tabAccountLabel(tab)}`}
+                    onClick={() =>
+                      tabs.dispatch({ type: "activate", id: tab.id })
+                    }
+                    onKeyDown={(event) => {
+                      const move =
+                        event.key === "ArrowRight"
+                          ? 1
+                          : event.key === "ArrowLeft"
+                            ? -1
+                            : 0;
+                      if (move || event.key === "Home" || event.key === "End") {
+                        event.preventDefault();
+                        const next =
+                          event.key === "Home"
+                            ? visibleTabs[0]
+                            : event.key === "End"
+                              ? visibleTabs.at(-1)
+                              : visibleTabs[
+                                  (index + move + visibleTabs.length) %
+                                    visibleTabs.length
+                                ];
+                        tabs.dispatch({ type: "activate", id: next.id });
+                        requestAnimationFrame(() =>
+                          activeTabRef.current?.focus(),
+                        );
+                      }
+                    }}
                   >
-                    <Icon name="close" size={13} />
-                  </Button>
-                )}
-              </div>
-            ))}
+                    {labels[tab.route]}
+                    <small>{tabAccountLabel(tab)}</small>
+                  </button>
+                  {visibleTabs.length > 1 && (
+                    <Button
+                      aria-label={`Tutup tab ${labels[tab.route]} · ${tabAccountLabel(tab)}`}
+                      onClick={() =>
+                        tabs.dispatch({ type: "close", id: tab.id })
+                      }
+                    >
+                      <Icon name="close" size={13} />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <Button
+              disabled={
+                tabs.tabs.length >= 12 ||
+                !permissionsReady ||
+                !Object.keys(routes).some(canRoute)
+              }
+              aria-label="Tab baru"
+              title="Tab baru (Alt+T)"
+              onClick={() => tabs.dispatch({ type: "new" })}
+            >
+              <Icon name="plus" size={15} />
+            </Button>
           </div>
-          <Button
-            disabled={
-              tabs.tabs.length >= 12 ||
-              !permissionsReady ||
-              !Object.keys(routes).some(canRoute)
-            }
-            aria-label="Tab baru"
-            title="Tab baru (Alt+T)"
-            onClick={() => tabs.dispatch({ type: "new" })}
-          >
-            <Icon name="plus" size={15} />
-          </Button>
         </div>
         <main id="workspace" className="workspace" tabIndex={-1}>
           {children}

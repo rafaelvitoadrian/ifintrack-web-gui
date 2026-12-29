@@ -753,6 +753,10 @@ test("user edit preserves profile references and password changes use the dedica
     newPassword: "fixture-new-secret",
     currentPassword: "fixture-current-secret",
   });
+  await expect(
+    page.getByRole("heading", { name: "Selamat datang kembali" }),
+  ).toBeVisible();
+  await page.locator(".login-connection summary").click();
   await expect(page.getByLabel("Server API", { exact: true })).toBeVisible();
   expect(
     await page.evaluate(() => localStorage.getItem("fintrack.token")),

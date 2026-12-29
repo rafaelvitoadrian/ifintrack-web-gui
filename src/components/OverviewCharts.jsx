@@ -1,4 +1,4 @@
-import React, { useId } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { fmtMoney } from "../utils/format.js";
 import { DataTable, Empty } from "./ui.jsx";
 
@@ -6,131 +6,173 @@ export const chartColors = [
   "var(--gold)",
   "var(--orange)",
   "var(--chart-expense)",
-  "var(--navy)",
+  "var(--chart-deep)",
   "var(--chart-blue-light)",
   "var(--chart-other)",
 ];
-const short = (value) =>
-  new Intl.NumberFormat("id-ID", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(value);
+const short = new Intl.NumberFormat("id-ID", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+}).format;
+const series = [
+  { key: "income", label: "Pemasukan", color: "var(--positive)" },
+  { key: "expense", label: "Pengeluaran", color: "var(--negative)" },
+];
+const dayLabel = (row) =>
+  new Date(row.date + "T12:00:00").toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+  });
+
 export function CashflowChart({ rows }) {
-  const id = useId().replace(/:/g, "");
+  const plot = useRef(null);
+  const [width, setWidth] = useState(400);
+  const [selected, setSelected] = useState(null);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(entry.contentRect.width),
+    );
+    observer.observe(plot.current);
+    return () => observer.disconnect();
+  }, []);
   const max = Math.max(1, ...rows.flatMap((row) => [row.income, row.expense]));
   const min = Math.min(0, ...rows.flatMap((row) => [row.income, row.expense]));
-  const x = (index) => 42 + (index * 520) / Math.max(1, rows.length - 1);
-  const y = (value) => 190 - ((value - min) / (max - min)) * 156;
-  const line = (key) =>
-    rows
-      .map((row, index) => `${index ? "L" : "M"}${x(index)},${y(row[key])}`)
-      .join(" ");
+  const ticks = Array.from(
+    { length: 5 },
+    (_, i) => min + ((max - min) * i) / 4,
+  );
+  const left = 12 + Math.max(...ticks.map((tick) => short(tick).length)) * 7;
+  const right = width - 22;
+  const last = rows.length - 1;
+  const x = (i) => left + ((right - left) * i) / last;
+  const y = (amount) => 158 - ((amount - min) / (max - min)) * 140;
+  const intervals = Math.min(
+    last,
+    Math.max(2, Math.floor((right - left) / 60)),
+  );
+  const active = rows[selected];
+  const value = active || rows[last];
+  const describe = (row) =>
+    `${dayLabel(row)}, pemasukan ${fmtMoney(row.income)}, pengeluaran ${fmtMoney(row.expense)}`;
+  function point(event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const fraction = (event.clientX - rect.left) / rect.width;
+    setSelected(Math.max(0, Math.min(last, Math.round(fraction * last))));
+  }
   return (
     <div className="fin-cashflow">
-      <svg
-        viewBox="0 0 580 228"
-        role="img"
-        aria-label="Grafik pemasukan dan pengeluaran harian"
-      >
-        <defs>
-          {["income", "expense"].map((key, index) => (
-            <linearGradient
-              key={key}
-              id={`${id}-${key}`}
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="1"
-            >
-              <stop
-                stopColor={index ? "var(--chart-expense)" : "var(--gold)"}
-                stopOpacity=".2"
+      <div className="fin-plot" ref={plot}>
+        <svg
+          height="192"
+          role="img"
+          aria-label="Grafik pemasukan dan pengeluaran harian"
+        >
+          {ticks.map((tick) => (
+            <g key={tick}>
+              <line
+                x1={left}
+                x2={right}
+                y1={y(tick)}
+                y2={y(tick)}
+                className="fin-gridline"
               />
-              <stop
-                offset="1"
-                stopColor={index ? "var(--chart-expense)" : "var(--gold)"}
-                stopOpacity="0"
-              />
-            </linearGradient>
+              <text x={left - 8} y={y(tick) + 4} textAnchor="end">
+                {short(tick)}
+              </text>
+            </g>
           ))}
-        </defs>
-        {[0, 0.25, 0.5, 0.75, 1].map((fraction) => (
-          <g key={fraction}>
+          {Array.from({ length: intervals + 1 }, (_, i) =>
+            Math.round((i * last) / intervals),
+          ).map((index) => (
+            <text key={index} x={x(index)} y="181" textAnchor="middle">
+              {dayLabel(rows[index])}
+            </text>
+          ))}
+          {series.map(({ key, color }) => (
+            <g key={key}>
+              <polyline
+                points={rows
+                  .map((row, index) => `${x(index)},${y(row[key])}`)
+                  .join(" ")}
+                fill="none"
+                stroke={color}
+                strokeWidth="2"
+                strokeLinejoin="round"
+                strokeDasharray={key === "expense" ? "5 3" : undefined}
+              />
+              {rows.map(
+                (row, index) =>
+                  (index === selected ||
+                    (rows.length === 7 && row[key] !== 0)) && (
+                    <circle
+                      key={row.date}
+                      cx={x(index)}
+                      cy={y(row[key])}
+                      r={index === selected ? 4 : 3}
+                      fill={color}
+                      stroke="var(--panel)"
+                    />
+                  ),
+              )}
+            </g>
+          ))}
+          {active && (
             <line
-              x1="42"
-              x2="562"
-              y1={y(min + (max - min) * fraction)}
-              y2={y(min + (max - min) * fraction)}
-              className="fin-gridline"
+              x1={x(selected)}
+              x2={x(selected)}
+              y1="10"
+              y2="161"
+              stroke="var(--muted)"
+              strokeDasharray="3 4"
             />
-            <text
-              x="32"
-              y={y(min + (max - min) * fraction) + 4}
-              textAnchor="end"
-            >
-              {short(min + (max - min) * fraction)}
-            </text>
-          </g>
-        ))}
-        {["income", "expense"].map((key, index) => (
-          <g key={key}>
-            <path
-              d={`${line(key)} L562,${y(0)} L42,${y(0)} Z`}
-              fill={`url(#${id}-${key})`}
-            />
-            <path
-              d={line(key)}
-              fill="none"
-              stroke={index ? "var(--chart-expense)" : "var(--gold)"}
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-            {rows.map((row, index) => (
-              <circle
-                key={row.date}
-                cx={x(index)}
-                cy={y(row[key])}
-                r="3"
-                fill={key === "income" ? "var(--gold)" : "var(--chart-expense)"}
-              >
-                <title>
-                  {row.date} · {key === "income" ? "Pemasukan" : "Pengeluaran"}:{" "}
-                  {fmtMoney(row[key])}
-                </title>
-              </circle>
+          )}
+        </svg>
+        <input
+          type="range"
+          aria-label="Telusuri arus kas harian"
+          min="0"
+          max={last}
+          value={active ? selected : last}
+          aria-valuetext={describe(value)}
+          style={{ left, width: Math.max(right - left, 0) }}
+          onChange={(event) => setSelected(event.target.valueAsNumber)}
+          onPointerMove={point}
+          onPointerDown={point}
+          onPointerLeave={(event) => {
+            if (
+              event.pointerType === "mouse" &&
+              !event.target.matches(":focus-visible")
+            )
+              setSelected(null);
+          }}
+          onFocus={() => setSelected((i) => i ?? last)}
+          onBlur={() => setSelected(null)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setSelected(null);
+          }}
+        />
+        {active && (
+          <div
+            className="fin-plot-detail"
+            aria-hidden="true"
+            style={selected > last / 2 ? { left: 0 } : { right: 0 }}
+          >
+            <strong>{dayLabel(active)}</strong>
+            {series.map(({ key, label }) => (
+              <span key={key}>
+                {label} <b>{fmtMoney(active[key])}</b>
+              </span>
             ))}
-          </g>
-        ))}
-        {rows
-          .filter(
-            (_, index) =>
-              index === 0 ||
-              index === rows.length - 1 ||
-              index % Math.ceil(rows.length / 5) === 0,
-          )
-          .map((row) => (
-            <text
-              key={row.date}
-              x={x(rows.indexOf(row))}
-              y="215"
-              textAnchor="middle"
-            >
-              {new Date(row.date + "T12:00:00").toLocaleDateString("id-ID", {
-                day: "numeric",
-                month: "short",
-              })}
-            </text>
-          ))}
-      </svg>
+          </div>
+        )}
+      </div>
       <div className="fin-chart-legend">
-        <span>
-          <i style={{ background: chartColors[0] }} />
-          Pemasukan
-        </span>
-        <span>
-          <i style={{ background: chartColors[2] }} />
-          Pengeluaran
-        </span>
+        {series.map(({ key, label, color }) => (
+          <span key={key}>
+            <i style={{ borderColor: color }} />
+            {label}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -173,16 +215,10 @@ export function ExpenseDonut({ rows, total }) {
           role="img"
           aria-label={`Total pengeluaran ${fmtMoney(total)}`}
         >
-          <circle
-            cx="100"
-            cy="100"
-            r="77"
-            fill="none"
-            stroke="var(--raised)"
-            strokeWidth="29"
-          />
           {top.map((row, index) => {
             const share = (row.amount / total) * 100;
+            const arc =
+              top.length === 1 ? 100 : share - Math.min(0.6, share / 4);
             const start = offset;
             offset += share;
             return (
@@ -194,8 +230,8 @@ export function ExpenseDonut({ rows, total }) {
                 pathLength="100"
                 fill="none"
                 stroke={chartColors[index]}
-                strokeWidth="29"
-                strokeDasharray={`${share} ${100 - share}`}
+                strokeWidth="25"
+                strokeDasharray={`${arc} ${100 - arc}`}
                 strokeDashoffset={-start}
                 transform="rotate(-90 100 100)"
               >

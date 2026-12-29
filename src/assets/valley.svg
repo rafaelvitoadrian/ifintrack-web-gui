@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540" fill="none">
+  <!-- A walk through the terraced hills, in the greens of the IFINTRACK mark. -->
+  <defs>
+    <g id="tree">
+      <path d="M0 0v-24" stroke="#123f31" stroke-width="3"/>
+      <path d="M0-12C-24-12-6-79 0-79S24-12 0-12" fill="#154734"/>
+      <path d="M0-12Q17-14 1-76Q6-41 0-12" fill="#24604b"/>
+    </g>
+    <g id="grove">
+      <use href="#tree" transform="translate(0 2) scale(.55)"/>
+      <use href="#tree" transform="translate(13) scale(.93)"/>
+      <use href="#tree" transform="translate(29 4) scale(.68)"/>
+    </g>
+    <path id="bird" d="M0 0q9-1 14 6q4-9 14-11" stroke="#f4e2b6" stroke-linecap="round" stroke-width="2.2"/>
+    <pattern id="field" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(-32)">
+      <path d="M1 0v16" stroke="#e5eccc" stroke-opacity=".23" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <circle cx="570" cy="150" r="90" fill="#e7c377"/>
+  <path d="M420 150h220m-238 11h163m-35 14h172" stroke="#f8eacc" opacity=".52" stroke-width="2"/>
+  <use href="#bird" x="265" y="87"/>
+  <use href="#bird" transform="translate(228 108) scale(.65)"/>
+  <use href="#bird" transform="translate(303 63) scale(.78)"/>
+  <path fill="#4c8b74" d="M0 180Q66 110 160 152T300 171Q398 120 490 169T669 169Q748 122 800 117V540H0Z"/>
+  <path fill="#87b49a" d="M0 128C140 100 221 230 435 199S643 154 800 210V540H0Z"/>
+  <path fill="#a8c9ad" d="M0 247C274 258 302 180 500 211S730 220 800 204V540H0Z"/>
+  <path fill="#e4ce90" d="M0 247C274 258 302 180 500 211C344 202 267 270 0 283Z"/>
+  <path fill="#428e70" d="M0 170C201 190 221 310 563 228S749 225 800 194V540H0Z"/>
+  <path fill="#246953" d="M800 150C670 163 641 226 487 249S246 252 0 384V540H800Z"/>
+  <path fill="#6da786" d="M0 272C236 204 381 254 517 296S698 334 800 325V540H0Z"/>
+  <path fill="url(#field)" d="M0 272C236 204 381 254 517 296S698 334 800 325V540H0Z"/>
+  <use href="#grove" transform="translate(193 243) scale(.72)"/>
+  <use href="#tree" transform="translate(315 257) scale(.58)"/>
+  <path d="M234 225h55l11 13v13l-66-2Z" fill="#ecd79e"/>
+  <path d="m222 233 17-18h49l16 19h-50l-15-16-13 15" fill="#154734"/>
+  <path d="M226 233l13-15 15 15v16h-28Z" fill="#fff1cd"/>
+  <path d="M236 249v-11h6v11m25-7h5m8 0h5" stroke="#154734" stroke-width="3"/>
+  <path d="M0 209C208 249 411 344 800 356V540H0Z" fill="#2e8b6f"/>
+  <path d="M0 241C219 263 456 407 800 363M0 266C156 274 430 424 800 375M0 294C198 309 434 466 800 389" stroke="#8ebfa2" stroke-width="2" opacity=".6"/>
+  <use href="#grove" transform="translate(600 289) scale(.72)"/>
+  <use href="#tree" transform="translate(648 275) scale(1.06)"/>
+  <path d="M800 227C668 245 616 285 448 314S136 301 0 362V540H800Z" fill="#205d48"/>
+  <path d="M800 250C626 268 608 365 0 355M800 277C674 301 572 384 0 366M800 313C622 356 479 431 0 381" stroke="#5f9f7f" opacity=".64" stroke-width="2"/>
+  <path d="M0 324Q163 318 361 366T800 380V540H0Z" fill="#77a984"/>
+  <path d="M383 323C185 355 618 353 582 411S232 461 211 540H52C113 438 527 450 543 404S183 353 383 323" fill="#e7c377"/>
+  <use href="#grove" transform="translate(76 365) scale(1.65)"/>
+  <use href="#tree" transform="translate(149 366) scale(1.15)"/>
+  <path d="M0 338Q136 329 329 419Q154 424 0 509Z" fill="#1e694f"/>
+  <path d="M0 374Q129 372 299 424M0 403Q129 385 263 432" stroke="#6da786" stroke-width="2"/>
+  <use href="#grove" transform="translate(670 418) scale(1.8)"/>
+  <use href="#tree" transform="translate(638 437) scale(1.1)"/>
+  <path d="M800 352Q562 423 225 540H800Z" fill="#123f31"/>
+  <path d="M0 413Q101 413 176 450Q93 479 52 540H0Z" fill="#103c2f"/>
+</svg>

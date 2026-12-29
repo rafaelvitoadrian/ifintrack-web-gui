@@ -468,3 +468,55 @@ test("all copied routes and independent tabs remain available", async ({
   await expect(page.getByRole("tab")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test("login keeps credentials first, with optional server and password controls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const { errors, loginAttempts } = await fixture(page, { login: false });
+  const password = page.getByLabel("Password", { exact: true });
+  await expect(password).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Tampilkan password" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Sembunyikan password" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+  const host = page.getByLabel("Server API", { exact: true });
+  await expect(host).toBeHidden();
+  await page.getByTitle("Pengaturan server").click();
+  await expect(host).toHaveValue("https://api-ifintrack.rafaelvito.online");
+  await host.fill("");
+  await page.getByTitle("Pengaturan server").click();
+  await page.getByRole("button", { name: "Masuk ke IFINTRACK" }).click();
+  await expect(host).toBeVisible();
+  await expect(page.getByText("Isi alamat server.")).toBeVisible();
+  await noOverflow(page);
+  expect(loginAttempts).toHaveLength(0);
+  expect(errors).toEqual([]);
+});
+
+test("dashboard lets users inspect daily values and record without leaving the overview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { errors, writes } = await fixture(page);
+  const chart = page.getByRole("slider", { name: "Telusuri arus kas harian" });
+  await chart.focus();
+  await chart.press("Home");
+  await expect(chart).toHaveAttribute("aria-valuetext", /19 Sep/);
+  await chart.press("ArrowRight");
+  await expect(page.locator(".fin-plot-detail")).toContainText("20 Sep");
+  await chart.press("End");
+  await expect(chart).toHaveAttribute("aria-valuetext", /18 Okt.*320.000/);
+  await chart.press("Escape");
+  await expect(page.locator(".fin-plot-detail")).toHaveCount(0);
+  await page.getByRole("button", { name: "Catat transaksi", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Catat Transaksi" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Nama transaksi", { exact: true })).toBeEditable();
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByRole("heading", { name: "Halo, wita!" })).toBeVisible();
+  await noOverflow(page);
+  expect(writes).toHaveLength(0);
+  expect(errors).toEqual([]);
+});

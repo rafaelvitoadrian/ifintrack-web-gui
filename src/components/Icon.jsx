@@ -1,6 +1,22 @@
 import React from "react";
 
 const paths = {
+  eye: (
+    <>
+      <path d="M2 12q10-16 20 0-10 16-20 0Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  eyeOff: (
+    <path d="M3 3l18 18M9 5q7-3 13 7l-3 4M6 7l-4 5q6 10 14 7m-7-9a3 3 0 0 0 4 4" />
+  ),
+  server: (
+    <>
+      <rect x="3" y="4" width="18" height="7" rx="2" />
+      <rect x="3" y="13" width="18" height="7" rx="2" />
+      <path d="M7 7.5h1m-1 9h1" />
+    </>
+  ),
   dashboard: (
     <>
       <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" />
