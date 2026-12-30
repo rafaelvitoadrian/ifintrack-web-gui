@@ -185,9 +185,10 @@ function Workspace() {
                         permission="akun"
                         access="initiate"
                         variant="primary"
+                        icon="plus"
                         onClick={() => go("akun", { create: true })}
                       >
-                        + Buat kantong
+                        Buat kantong
                       </Button>
                     )}
                   </Empty>

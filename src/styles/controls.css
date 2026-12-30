@@ -1,0 +1,416 @@
+/*
+ * The one control system. Every button, field and tab takes its size, shape and
+ * states from here; page styles may place a control but do not restyle it.
+ *
+ *   .button            secondary: outlined
+ *   .button.primary    the one main action of a screen or dialog
+ *   .button.quiet      actions inside a row or a panel heading
+ *   .button.danger     destructive
+ *   .button.icon-button  square, named by aria-label
+ */
+.terminal {
+  --control: 40px;
+  --control-compact: 34px;
+  --control-text: 14px;
+  --control-radius: 10px;
+  --control-line: color-mix(in srgb, var(--muted) 45%, var(--line));
+}
+@media (pointer: coarse), (max-width: 1023px) {
+  .terminal {
+    --control: 44px;
+    --control-compact: 44px;
+  }
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control);
+  padding: 0 16px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--control-radius);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--control-text);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.button > svg {
+  flex: none;
+}
+.button:where(:has(> svg:first-child):not(.icon-button)) {
+  padding-left: 13px;
+}
+.button.primary {
+  background: var(--primary-bg);
+  border-color: var(--primary-bg);
+  color: var(--primary-ink);
+}
+.button.quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  padding-inline: 10px;
+}
+.button.danger {
+  color: var(--negative);
+  border-color: color-mix(in srgb, var(--negative) 55%, transparent);
+}
+.button.quiet.danger {
+  border-color: transparent;
+}
+.button.icon-button {
+  width: var(--control);
+  padding: 0;
+  flex: none;
+}
+.button[aria-busy="true"] > svg {
+  animation: control-spin 800ms linear infinite;
+}
+@keyframes control-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .button.primary:hover:not(:disabled) {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+  }
+}
+.button:active:not(:disabled) {
+  background: var(--hover);
+}
+.button.primary:active:not(:disabled) {
+  background: var(--primary-hover);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+/* Actions that repeat in every row, and links in a panel heading. */
+:is(td, .record-actions, .panel-head, .ops-multi-footer, .role-selection)
+  .button {
+  min-height: var(--control-compact);
+}
+:is(td, .record-actions, .panel-head, .ops-multi-footer, .role-selection)
+  .button.icon-button {
+  width: var(--control-compact);
+}
+.terminal .panel-head > .actions > .button.quiet:last-child {
+  margin-right: -10px;
+}
+.dialog > .panel-head > .button[aria-label="Tutup dialog"] {
+  width: var(--control);
+  min-height: var(--control);
+  padding: 0;
+  margin-right: -8px;
+  border-color: transparent;
+  background: transparent;
+}
+.dialog > .panel-head > .button[aria-label="Tutup dialog"]:hover {
+  background: var(--hover);
+}
+
+/* Fields */
+.terminal
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+    select,
+    textarea,
+    .ops-multi > summary
+  ) {
+  min-height: var(--control);
+  border: 1px solid var(--control-line);
+  border-radius: var(--control-radius);
+  background-color: var(--panel);
+  font-size: var(--control-text);
+  line-height: 1.4;
+}
+.terminal select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.terminal .quick-search > input {
+  background-color: var(--bg);
+}
+/* iOS zooms the page into any field with text below 16px. */
+@media (pointer: coarse), (max-width: 1023px) {
+  .terminal :is(input:not([type="checkbox"]), select, textarea) {
+    font-size: 16px;
+  }
+}
+.terminal .check {
+  min-height: var(--control);
+  cursor: pointer;
+}
+.date-control > input {
+  padding-right: calc(var(--control) + 2px);
+}
+.date-trigger {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--control);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--control-radius) var(--control-radius) 0;
+  background: transparent;
+  color: var(--muted);
+}
+.date-trigger:is(:hover:not(:disabled), [aria-expanded="true"]) {
+  color: var(--accent);
+}
+.date-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* One of a few: a segmented control. The inset comes from a clear border, so
+   the full height stays a target. */
+.view-options {
+  display: flex;
+  max-width: 100%;
+  border-radius: var(--control-radius);
+  background: var(--raised);
+}
+.view-options > .button {
+  flex: 1 0 auto;
+  min-height: var(--control);
+  padding: 0 11px;
+  border: 3px solid transparent;
+  background: transparent padding-box;
+  color: var(--muted);
+}
+.view-options > .button[aria-pressed="true"] {
+  background-color: var(--panel);
+  color: var(--text);
+}
+
+/* Views of the same record or page: underlined tabs that scroll when they do
+   not fit. */
+:is(.section-switch, .ops-type-tabs, .role-tabs, .user-account-tabs) {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+.section-switch {
+  margin: 24px 0 16px;
+}
+.ops-type-tabs {
+  padding-inline: 12px;
+}
+:is(.section-switch, .ops-type-tabs, .role-tabs, .user-account-tabs) > .button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+:is(.section-switch, .ops-type-tabs, .role-tabs, .user-account-tabs)
+  > .button:is([aria-pressed="true"], [aria-selected="true"]) {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+:is(.section-switch, .ops-type-tabs, .role-tabs, .user-account-tabs)
+  > .button:active:not(:disabled) {
+  transform: none;
+}
+
+/* A record's name opens the record. */
+.row-link,
+.ops-cell-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.ops-cell-button {
+  min-height: var(--control-compact);
+  color: var(--accent);
+}
+@media (hover: hover) {
+  .row-link:hover,
+  .ops-cell-button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* Dialog and form footers: the main action last, and full width by thumb. */
+.form-actions,
+.dialog-body > .stack > .actions {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  :is(.form-actions, .dialog-body .stack > .actions) > .button {
+    flex: 1 1 auto;
+  }
+}
+
+/* Date picker: one sheet of seven equal columns at any width. */
+.terminal .date-popover {
+  width: min(332px, calc(100vw - 12px));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overscroll-behavior: contain;
+}
+.date-popover .date-popover-head > strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+}
+.terminal .date-popover .rdp-root {
+  --rdp-day-height: var(--control);
+  --rdp-day-width: calc(100% / 7);
+  --rdp-day_button-height: var(--control);
+  --rdp-day_button-width: 100%;
+  --rdp-day_button-border-radius: var(--control-radius);
+  --rdp-nav_button-height: var(--control);
+  --rdp-nav_button-width: var(--control);
+  --rdp-nav-height: var(--control);
+  margin: 8px 10px;
+  font-family: inherit;
+}
+.terminal .date-popover .rdp-month_grid {
+  table-layout: fixed;
+}
+.terminal .date-popover .rdp-month_grid :is(th, td) {
+  height: auto;
+  padding: 0;
+  border: 0;
+  text-align: center;
+}
+.terminal .date-popover .rdp-month_caption {
+  height: var(--control);
+  margin-bottom: 6px;
+}
+.terminal .date-popover .calendar-caption-select {
+  min-height: var(--control);
+  max-width: 118px;
+  padding: 0 26px 0 10px;
+  border-radius: var(--control-radius);
+}
+.terminal .date-popover .calendar-caption-select + .calendar-caption-select,
+.terminal .date-popover .rdp-dropdowns > :nth-child(2):is(select) {
+  max-width: 86px;
+}
+.terminal .date-popover .rdp-day_button {
+  font-size: 14px;
+}
+.terminal .date-popover-footer {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 10px;
+}
+.terminal .date-popover-footer button {
+  min-height: var(--control);
+  min-width: 44px;
+  padding: 0 14px;
+  border-radius: var(--control-radius);
+  color: var(--accent);
+  font-size: var(--control-text);
+  font-weight: 600;
+}
+.terminal .date-popover-footer .date-done {
+  color: var(--primary-ink);
+}
+.terminal .date-popover-footer .date-done:hover:not(:disabled) {
+  background: var(--primary-hover);
+  color: var(--primary-ink);
+}
+
+/* Steps beside a form read as a list, not as a row of tabs. */
+@media (min-width: 768px) {
+  .user-wizard .user-account-tabs > .button {
+    min-height: var(--control);
+    border-bottom: 0;
+    border-radius: var(--control-radius);
+  }
+  .user-wizard .user-account-tabs > .button[aria-selected="true"] {
+    background: var(--nav-active);
+  }
+}
+@media (max-width: 767px) {
+  .user-wizard .user-account-tabs {
+    flex-wrap: nowrap;
+    padding: 0;
+  }
+  .user-account-tabs > .button {
+    flex: none;
+  }
+}
+
+.ops-multi > summary > svg {
+  flex: none;
+}
+/* The chat box is one field: its text and language carry no frame of their own. */
+.terminal .chat-input-shell :is(textarea, .chat-language) {
+  min-height: 44px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.terminal .chat-input-shell textarea {
+  min-height: 58px;
+}
+.terminal .ai-drawer > .panel-head {
+  flex-wrap: nowrap;
+}
+.terminal .ai-drawer > .panel-head h2 {
+  min-width: 0;
+}
+.terminal .ai-drawer > .panel-head .button {
+  min-height: var(--control);
+}
+.terminal .ai-drawer > .panel-head .button.icon-button {
+  width: var(--control);
+  min-width: 0;
+  padding: 0;
+  border-color: transparent;
+}
+@media (pointer: coarse), (max-width: 1023px) {
+  .chat-icon-button,
+  .chat-send-button {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+  .chat-composer-footer button,
+  .chat-examples > summary {
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+  .chat-examples > summary {
+    align-content: center;
+  }
+}
+.ai-drawer > .panel-head > .actions {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 4px;
+}

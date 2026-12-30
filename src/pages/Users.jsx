@@ -12,6 +12,7 @@ import {
   Notice,
   PageHeader,
   Panel,
+  RefreshButton,
   Resource,
   useDialogs,
 } from "../components/ui.jsx";
@@ -138,13 +139,12 @@ export default function Users() {
           permission="users"
           access="approve"
           variant="primary"
+          icon="plus"
           onClick={create}
         >
-          + Tambah user
+          Tambah user
         </Button>
-        <Button disabled={resource.loading} onClick={resource.reload}>
-          Muat ulang
-        </Button>
+        <RefreshButton disabled={resource.loading} onClick={resource.reload} />
       </PageHeader>
       {!can("users", "approve") && (
         <Notice>
@@ -177,21 +177,20 @@ export default function Users() {
               onChange={(event) => setSearch(event.target.value)}
             />
           </Field>
-          <div className="management-toolbar-actions">
+          {(search || searchBy !== "all") && (
             <Button
-              disabled={!search && searchBy === "all"}
               onClick={() => {
                 setSearch("");
                 setSearchBy("all");
               }}
             >
-              Tampilkan semua
+              Hapus filter
             </Button>
-          </div>
+          )}
         </div>
         {!resource.loading && !resource.error && (
           <p className="management-count" role="status">
-            Total: <strong>{resource.data?.length || 0}</strong> users
+            Total: <strong>{resource.data?.length || 0}</strong> pengguna
             {search && <span> · {rows.length} ditampilkan</span>}
           </p>
         )}
@@ -257,12 +256,17 @@ export default function Users() {
                 label: "Aksi",
                 render: (row) => (
                   <div className="management-row-actions">
-                    <Button disabled={!row.id} onClick={() => detail(row)}>
+                    <Button
+                      variant="quiet"
+                      disabled={!row.id}
+                      onClick={() => detail(row)}
+                    >
                       Detail
                     </Button>
                     <Button
                       permission="users"
                       access="approve"
+                      variant="quiet"
                       disabled={!row.id}
                       onClick={() => edit(row)}
                     >
@@ -272,7 +276,7 @@ export default function Users() {
                       permission="users"
                       access="approve"
                       disabled={!row.id}
-                      variant="danger"
+                      variant="quiet danger"
                       onClick={() => remove(row)}
                     >
                       Hapus

@@ -714,7 +714,7 @@ for (const level of ["View", "Initiate", "Approve"]) {
     });
     await expect(page.locator("#workspace h1")).toHaveText("Kantong");
     await expect(
-      page.getByRole("button", { name: "+ Buat kantong", exact: true }),
+      page.getByRole("button", { name: "Buat kantong", exact: true }),
     ).toHaveCount(level === "View" ? 0 : 1);
     await expect(
       page.getByRole("button", { name: "Edit", exact: true }),
@@ -755,7 +755,7 @@ test("View-only user and role administration keeps details readable and disables
   });
   await expect(page.locator("#workspace h1")).toHaveText("Manajemen User");
   await expect(
-    page.getByRole("button", { name: "+ Tambah user", exact: true }),
+    page.getByRole("button", { name: "Tambah user", exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Edit", exact: true }),
@@ -773,7 +773,7 @@ test("View-only user and role administration keeps details readable and disables
     .click();
   await nav(page, "User Roles");
   await expect(
-    page.getByRole("button", { name: "+ New user role", exact: true }),
+    page.getByRole("button", { name: "Tambah role", exact: true }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "Detail", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -913,7 +913,7 @@ test("View-only upload and integration hide mutation controls", async ({
   });
   await nav(page, "Upload File");
   await expect(
-    page.getByRole("button", { name: "Upload", exact: true }),
+    page.getByRole("button", { name: "Unggah file", exact: true }),
   ).toHaveCount(0);
   await expect(page.getByLabel("File", { exact: true })).toBeDisabled();
   await nav(page, "Integrasi");
@@ -999,12 +999,12 @@ test("a changed login token drops old grants while the new authorization request
       .getByRole("button", { name: "Manajemen User", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "+ Tambah user", exact: true }),
+    page.getByRole("button", { name: "Tambah user", exact: true }),
   ).toHaveCount(0);
   release();
   await expect(page.locator("#workspace h1")).toHaveText("Kantong");
   await expect(
-    page.getByRole("button", { name: "+ Buat kantong", exact: true }),
+    page.getByRole("button", { name: "Buat kantong", exact: true }),
   ).toHaveCount(0);
   expect(runtimeErrors).toEqual([]);
 });
@@ -1142,7 +1142,7 @@ test("Users search distinguishes role, name, username and email and aligns ident
   await search.fill("audit@");
   await expect(page.locator(".users-list tbody tr")).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Tampilkan semua", exact: true })
+    .getByRole("button", { name: "Hapus filter", exact: true })
     .click();
   await expect(page.locator(".users-list tbody tr")).toHaveCount(3);
   expect(
@@ -1206,7 +1206,7 @@ test("User Roles can search role names and assigned users without fetching users
   const search = page.getByLabel("Cari role", { exact: true });
   await by.selectOption("name");
   await search.fill("Audit Readers");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Cari", exact: true }).click();
   await expect(page.locator(".roles-list tbody tr")).toHaveCount(1);
   expect(requests.some((r) => r.path === "/api/v2/user")).toBe(false);
   for (const [field, query, role] of [
@@ -1215,7 +1215,7 @@ test("User Roles can search role names and assigned users without fetching users
   ]) {
     await by.selectOption(field);
     await search.fill(query);
-    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("button", { name: "Cari", exact: true }).click();
     await expect(page.locator(".roles-list tbody tr")).toHaveCount(1);
     await expect(
       page.getByRole("cell", { name: role, exact: true }).first(),

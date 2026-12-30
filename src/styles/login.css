@@ -25,7 +25,7 @@
 }
 .login-intro .fin-brand small {
   color: #cee1d4;
-  font-size: 9px;
+  font-size: 12px;
 }
 .login-intro .fin-brand-mark {
   width: 43px;
@@ -164,7 +164,7 @@
 .login-connection p {
   overflow-wrap: anywhere;
 }
-@media (min-width: 801px) and (min-aspect-ratio: 5/3) {
+@media (min-width: 768px) and (min-aspect-ratio: 5/3) {
   .login-intro {
     padding-bottom: 48vh;
     gap: 5vh;
@@ -172,7 +172,7 @@
     background-position: center calc(100% + 33.75vw - 48vh);
   }
 }
-@media (max-width: 800px) {
+@media (max-width: 767px) {
   .fin-login {
     display: block;
   }
@@ -198,7 +198,7 @@
     font-size: 18px;
   }
   .login-intro .fin-brand small {
-    font-size: 8px;
+    font-size: 12px;
   }
   .login-intro .fin-brand-mark {
     width: 34px;

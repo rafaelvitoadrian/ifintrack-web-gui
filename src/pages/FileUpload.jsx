@@ -118,15 +118,17 @@ export default function FileUpload() {
               />
             </Field>
           </fieldset>
-          <Button
-            permission="fileupload"
-            access="initiate"
-            type="submit"
-            variant="primary"
-            disabled={busy}
-          >
-            {busy ? "Mengunggah…" : "Upload"}
-          </Button>
+          <div className="form-actions">
+            <Button
+              permission="fileupload"
+              access="initiate"
+              type="submit"
+              variant="primary"
+              disabled={busy}
+            >
+              {busy ? "Mengunggah…" : "Unggah file"}
+            </Button>
+          </div>
         </form>
       </Panel>
       {error && <ErrorBox error={error} />}

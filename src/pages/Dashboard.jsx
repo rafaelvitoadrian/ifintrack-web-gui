@@ -9,6 +9,7 @@ import {
   DataTable,
   Notice,
   Panel,
+  RefreshButton,
   Resource,
 } from "../components/ui.jsx";
 import { DateInput } from "../components/DateInput.jsx";
@@ -66,18 +67,19 @@ export default function Dashboard() {
         {canRoute("transaksi") && (
           <Button
             className="fin-record"
+            icon="plus"
             permission="transaksi"
             access="initiate"
             variant="primary"
             disabled={!resource.data || resource.loading}
             onClick={() => edit()}
           >
-            <Icon name="plus" size={18} /> Catat transaksi
+            Catat transaksi
           </Button>
         )}
         <div className="fin-date-control">
           <div
-            className="fin-segments"
+            className="view-options"
             role="group"
             aria-label="Rentang periode"
           >
@@ -99,13 +101,7 @@ export default function Dashboard() {
                 setEnd(event.target.value);
             }}
           />
-          <Button
-            className="fin-icon-button"
-            aria-label="Perbarui dashboard"
-            onClick={refresh}
-          >
-            <Icon name="refresh" size={18} />
-          </Button>
+          <RefreshButton label="Perbarui dashboard" onClick={refresh} />
         </div>
       </header>
       <Resource resource={resource}>
@@ -184,7 +180,7 @@ export default function Dashboard() {
                 title="Transaksi terbaru"
                 actions={
                   <Button
-                    className="fin-text-button"
+                    variant="quiet"
                     aria-label="Lihat semua transaksi"
                     onClick={() => go("transaksi")}
                   >
@@ -332,7 +328,7 @@ export default function Dashboard() {
               title="Kantong saya"
               actions={
                 <Button
-                  className="fin-text-button"
+                  variant="quiet"
                   aria-label="Lihat semua kantong"
                   onClick={() => go("akun")}
                 >

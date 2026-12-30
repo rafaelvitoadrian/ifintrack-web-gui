@@ -19,18 +19,37 @@ export function Button({
   children,
   variant = "",
   className = "",
+  icon,
   permission,
   access = "view",
   ...props
 }) {
   const app = useApp();
   if (permission && !app?.can(permission, access)) return null;
+  const classes = [
+    "button",
+    variant,
+    icon && !children && "icon-button",
+    className,
+  ];
   return (
     <button
       type="button"
-      className={`button ${variant} ${className}`}
+      className={classes.filter(Boolean).join(" ")}
       {...props}
     >
+      {icon && <Icon name={icon} size={18} />}
+      {children}
+    </button>
+  );
+}
+export function RefreshButton({ label = "Muat ulang", ...props }) {
+  return <Button icon="refresh" aria-label={label} title={label} {...props} />;
+}
+/** Opens the record it names; in a narrow list the whole row is the target. */
+export function RowLink({ children, ...props }) {
+  return (
+    <button type="button" className="row-link" {...props}>
       {children}
     </button>
   );
@@ -47,19 +66,11 @@ export function Panel({ title, actions, children, className = "" }) {
   );
 }
 export function PageHeader({ title, subtitle, children }) {
-  const { tabs } = useApp();
   return (
     <header className="page-head">
-      <div className="page-identity">
-        <span className="page-symbol">
-          <Icon name={tabs.active.route} size={26} />
-        </span>
-        <div>
-          <h1>{title}</h1>
-          {subtitle && <p>{subtitle}</p>}
-        </div>
-      </div>
+      <h1>{title}</h1>
       {children && <div className="actions">{children}</div>}
+      {subtitle && <p>{subtitle}</p>}
     </header>
   );
 }

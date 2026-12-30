@@ -3,7 +3,7 @@ import { useApp } from "../store/AppProvider.jsx";
 import { Icon } from "./Icon.jsx";
 import { fmtMoney } from "../utils/format.js";
 import { CFG } from "../services/config.js";
-import { Button, Empty, Resource, useDialogs } from "./ui.jsx";
+import { Button, Empty, RefreshButton, Resource, useDialogs } from "./ui.jsx";
 export function AccountPicker() {
   const { account } = useApp();
   const dialogs = useDialogs();
@@ -41,15 +41,17 @@ function AccountOptions({ close }) {
   });
   return (
     <div className="stack">
-      <input
-        type="search"
-        autoFocus
-        aria-label="Cari kantong"
-        placeholder="Nama atau nomor kantong…"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
-      <Button onClick={accounts.reload}>Muat ulang kantong</Button>
+      <div className="account-search">
+        <input
+          type="search"
+          autoFocus
+          aria-label="Cari kantong"
+          placeholder="Nama atau nomor kantong…"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <RefreshButton label="Muat ulang kantong" onClick={accounts.reload} />
+      </div>
       <Resource resource={accounts}>
         {[...groups].map(([name, group]) => (
           <section key={name} className="account-group">

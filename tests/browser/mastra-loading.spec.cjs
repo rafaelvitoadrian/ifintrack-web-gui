@@ -203,7 +203,7 @@ test("history restore animates and dropdown aligns on desktop and mobile", async
     const select = await page.locator("#agent-thread").boundingBox();
     const arrow = await page.locator(".agent-thread-chevron").boundingBox();
     expect(Math.abs(select.y + select.height / 2 - arrow.y - arrow.height / 2)).toBeLessThan(1);
-    await expect(page.locator("#agent-thread")).toHaveCSS("height", "40px");
+    await expect(page.locator("#agent-thread")).toHaveCSS("height", width < 1024 ? "44px" : "40px");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({path:`test-results/history-loading-${width}.png`});
   }

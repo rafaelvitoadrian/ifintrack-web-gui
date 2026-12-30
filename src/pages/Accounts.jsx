@@ -12,7 +12,9 @@ import {
   Empty,
   PageHeader,
   Panel,
+  RefreshButton,
   Resource,
+  RowLink,
   useDialogs,
 } from "../components/ui.jsx";
 import { RecordDetails } from "../components/RecordDetails.jsx";
@@ -209,11 +211,12 @@ export default function Accounts() {
           permission="akun"
           access="initiate"
           variant="primary"
+          icon="plus"
           onClick={() => edit()}
         >
-          + Buat kantong
+          Buat kantong
         </Button>
-        <Button onClick={refresh}>Muat ulang</Button>
+        <RefreshButton onClick={refresh} />
       </PageHeader>
       {accounts.data?.length > 0 && (
         <div className="wallet-total">
@@ -275,7 +278,9 @@ export default function Accounts() {
                     </span>
                     <div>
                       <h3>
-                        {row.name}{" "}
+                        <RowLink onClick={() => detail(row)}>
+                          {row.name}
+                        </RowLink>{" "}
                         {active && <span className="active-wallet">Aktif</span>}
                       </h3>
                       <span>{row.accountNumber}</span>
@@ -298,22 +303,28 @@ export default function Accounts() {
                   <strong className="account-amount">
                     {fmtMoney(row.saldo)}
                   </strong>
-                  <div className="actions">
-                    <Button onClick={() => detail(row)}>Detail</Button>
+                  <div className="record-actions">
                     <Button
+                      variant="quiet"
+                      className="row-extra"
+                      onClick={() => detail(row)}
+                    >
+                      Detail
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      className="row-extra"
                       permission="akun"
                       access="initiate"
                       onClick={() => edit(row)}
                     >
                       Edit
                     </Button>
-                    <Button
-                      disabled={active}
-                      variant={active ? "" : "primary"}
-                      onClick={() => selectAccount(row.id)}
-                    >
-                      {active ? "Dipakai" : "Pakai"}
-                    </Button>
+                    {!active && (
+                      <Button onClick={() => selectAccount(row.id)}>
+                        Pakai
+                      </Button>
+                    )}
                   </div>
                 </li>
               );

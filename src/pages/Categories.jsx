@@ -12,7 +12,9 @@ import {
   Notice,
   PageHeader,
   Panel,
+  RefreshButton,
   Resource,
+  RowLink,
   useDialogs,
 } from "../components/ui.jsx";
 import { RecordDetails } from "../components/RecordDetails.jsx";
@@ -138,11 +140,12 @@ export default function Categories() {
           permission="kategori"
           access="initiate"
           variant="primary"
+          icon="plus"
           onClick={() => edit()}
         >
-          + Tambah kategori
+          Tambah kategori
         </Button>
-        <Button onClick={resource.reload}>Muat ulang</Button>
+        <RefreshButton onClick={resource.reload} />
       </PageHeader>
       <Panel
         title="Daftar kategori"
@@ -200,23 +203,17 @@ export default function Categories() {
                 key: "category_name",
                 label: "Kategori",
                 render: (row) => (
-                  <strong>
-                    {row.category_name}{" "}
-                    {counts.get(row.category_name) > 1
-                      ? `(${counts.get(row.category_name)}×)`
-                      : ""}
-                  </strong>
+                  <RowLink onClick={() => detail(row)}>
+                    {row.category_name}
+                    {counts.get(row.category_name) > 1 &&
+                      ` (${counts.get(row.category_name)}×)`}
+                  </RowLink>
                 ),
               },
               {
                 key: "category_type",
                 label: "Arah",
                 render: (row) => <Direction value={row.category_type} />,
-              },
-              {
-                key: "akunKeuangan",
-                label: "Kantong",
-                render: (row) => row.akunKeuangan?.name || account.name,
               },
               {
                 key: "createdDate",
@@ -231,8 +228,11 @@ export default function Categories() {
                 label: "Aksi",
                 render: (row) => (
                   <div className="actions">
-                    <Button onClick={() => detail(row)}>Detail</Button>
+                    <Button variant="quiet" onClick={() => detail(row)}>
+                      Detail
+                    </Button>
                     <Button
+                      variant="quiet"
                       permission="kategori"
                       access="initiate"
                       onClick={() => edit(row)}

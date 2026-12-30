@@ -106,12 +106,12 @@ export function FinanceAgentChat({ hidden, onClose, onMinimize, onLegacy }) {
           <Button onClick={onLegacy} disabled={busy}>
             Chat lama
           </Button>
-          <Button onClick={onMinimize} aria-label="Minimalkan chat">
-            −
-          </Button>
-          <Button onClick={onClose} aria-label="Tutup chat">
-            ×
-          </Button>
+          <Button
+            icon="minus"
+            onClick={onMinimize}
+            aria-label="Minimalkan chat"
+          />
+          <Button icon="close" onClick={onClose} aria-label="Tutup chat" />
         </div>
       </header>
       <div className="agent-thread-toolbar">

@@ -159,21 +159,23 @@ export default function Settings() {
               Tema tersimpan di browser ini. Membersihkan data UI akan menghapus
               preferensi dan mengakhiri sesi.
             </p>
-            <Button
-              variant="danger"
-              onClick={async () => {
-                if (
-                  await dialogs.confirm({
-                    title: "Reset workspace",
-                    message: "Bersihkan preferensi dan sesi login browser?",
-                    danger: true,
-                  })
-                )
-                  reset();
-              }}
-            >
-              Bersihkan data UI
-            </Button>
+            <div className="actions">
+              <Button
+                variant="danger"
+                onClick={async () => {
+                  if (
+                    await dialogs.confirm({
+                      title: "Reset workspace",
+                      message: "Bersihkan preferensi dan sesi login browser?",
+                      danger: true,
+                    })
+                  )
+                    reset();
+                }}
+              >
+                Bersihkan data UI
+              </Button>
+            </div>
           </div>
         </Panel>
       </div>

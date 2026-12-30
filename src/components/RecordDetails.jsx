@@ -88,12 +88,26 @@ export function RecordDetails({ record = {}, hideIds = false }) {
   Object.entries(record || {}).forEach(([key, value]) => {
     if (
       !visibleDataKey(key) ||
-      ["needsConfirmation", "pendingLedgerConfirmation", "valid", "xmlIdentifier"].includes(key) ||
+      [
+        "needsConfirmation",
+        "pendingLedgerConfirmation",
+        "valid",
+        "xmlIdentifier",
+      ].includes(key) ||
       key === "lifecycleEntity" ||
       (key === "ident" && record.id != null) ||
       (hideIds && /^(id|ident)/i.test(key)) ||
       /password|pwd|salt|token/i.test(key) ||
-      ["name", "category_name", "description", "nominal", "saldo"].includes(key)
+      [
+        "name",
+        "category_name",
+        "description",
+        "nominal",
+        "saldo",
+        "jenis",
+      ].includes(key) ||
+      value == null ||
+      value === ""
     )
       return;
     const technical =
@@ -106,7 +120,6 @@ export function RecordDetails({ record = {}, hideIds = false }) {
     <div className="record-details stack">
       <section className="record-overview" aria-label="Ringkasan data">
         <div>
-          <div className="eyebrow">RINGKASAN DATA</div>
           <h3>{capitalizeFirst(title)}</h3>
           {record.description && <p>{capitalizeFirst(record.description)}</p>}
           {record.jenis != null && <Direction value={record.jenis} />}
@@ -126,14 +139,9 @@ export function RecordDetails({ record = {}, hideIds = false }) {
       </section>
       {sections
         .filter((section) => section.entries.length)
-        .map((section, index) => (
+        .map((section) => (
           <section className="record-section" key={section.title}>
-            <h3>
-              <span aria-hidden="true">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              {section.title}
-            </h3>
+            <h3>{section.title}</h3>
             <KeyValues entries={section.entries} />
           </section>
         ))}

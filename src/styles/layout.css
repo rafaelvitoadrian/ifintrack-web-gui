@@ -1,0 +1,557 @@
+/*
+ * How pages reflow. Widths used across the app:
+ *   1279  tighter columns beside the sidebar
+ *   1023  no sidebar: menu, bottom bar, records as rows instead of columns
+ *   767   one column of content
+ *   640   phone
+ *   380   narrow phone
+ */
+.page-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  margin-bottom: 20px;
+}
+.page-head h1,
+.terminal .fin-welcome h1 {
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  font-weight: 680;
+  text-wrap: balance;
+}
+.page-head > p,
+.fin-welcome-copy p {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.page-head > .actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.page-head > .actions > .button.primary {
+  order: 1;
+}
+
+/* Rows of records */
+.account-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.account-list > li {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.35fr) minmax(0, 0.8fr) minmax(0, 1fr)
+    minmax(210px, auto);
+  gap: 22px;
+  align-items: center;
+  padding: 18px 22px;
+}
+.account-list > li + li {
+  border-top: 1px solid var(--line);
+}
+.account-list h3 {
+  font-size: 16px;
+  font-weight: 650;
+}
+.account-list .effective {
+  color: var(--muted);
+  font-size: 13px;
+}
+.account-list .active-wallet {
+  margin-left: 6px;
+  color: var(--positive);
+  font-size: 12px;
+  font-weight: 650;
+}
+.account-list .account-amount {
+  text-align: right;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.record-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.workspace td .actions,
+.management-row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  margin-left: -10px;
+}
+.entry-list td[data-field="name"] {
+  min-width: 170px;
+}
+.entry-list td[data-field="internalreference"] {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.entry-list td[data-field="transactionDate"] {
+  white-space: nowrap;
+}
+.category-list td[data-field="category_name"] .row-link::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--brand-secondary);
+}
+.category-list tr:has(.negative) .row-link::before {
+  background: var(--gold);
+}
+.account-search {
+  display: flex;
+  gap: 8px;
+}
+.account-search > input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 1279px) {
+  /* The sign and colour of the amount already say which way money went. */
+  .entry-list :is(th, td):is([data-field="jenis"], :nth-child(3)) {
+    display: none;
+  }
+  .entry-list td[data-field="internalreference"] {
+    max-width: 130px;
+  }
+  .account-list > li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) auto;
+  }
+  .account-list .effective {
+    display: none;
+  }
+}
+
+/* Accounts and roles carry too many fields for a table beside the sidebar. */
+@media (max-width: 1279px) {
+  .management-list table,
+  .management-list tbody {
+    display: block;
+    min-width: 0;
+  }
+  .management-list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .management-list tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px 20px;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--line);
+  }
+  .workspace .management-list tbody td {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    width: auto;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+  .management-list tbody td[data-label]::before {
+    content: attr(data-label) / "";
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 450;
+  }
+  .management-list tbody td:is([data-field="name"], [data-field="actions"]) {
+    grid-column: 1 / -1;
+  }
+  .management-list tbody td[data-field="name"] {
+    order: -1;
+    font-size: 16px;
+    font-weight: 650;
+  }
+  .management-list
+    tbody
+    td:is([data-field="name"], [data-field="actions"])::before,
+  .management-list tbody td:empty {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  /* The open page is named by its heading; a single tab repeats it. */
+  .fin-tabs .tab:only-child,
+  .fin-workbar .fin-context-actions,
+  .fin-topbar .fin-logout {
+    display: none;
+  }
+  .fin-workbar .fin-tabs:not(:has(.tab + .tab)) {
+    flex: none;
+  }
+  .page-head {
+    margin-bottom: 16px;
+  }
+  .page-head h1,
+  .terminal .fin-welcome h1 {
+    font-size: 24px;
+  }
+  .table-scroll:has(.row-link) {
+    max-height: none;
+  }
+  table:has(.row-link),
+  table:has(.row-link) > tbody {
+    display: block;
+    min-width: 0;
+  }
+  table:has(.row-link) > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  tr:has(.row-link) {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 14px;
+    align-items: center;
+    min-height: 60px;
+    padding: 11px 22px;
+    border-bottom: 1px solid var(--line);
+  }
+  .workspace tr:has(.row-link) > td {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .workspace
+    tr:has(.row-link)
+    > td:is(
+      [data-field="actions"],
+      [data-field="jenis"],
+      [data-field="internalreference"],
+      [data-field="createdDate"]
+    ) {
+    display: none;
+  }
+  /* The whole row opens the record; editing continues from there. */
+  :is(tr, li):has(.row-link) .row-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  :is(tr, li):has(.row-link) .row-link:focus-visible {
+    outline: none;
+  }
+  :is(tr, li):has(.row-link) .row-link:focus-visible::after {
+    outline: 2px solid var(--focus);
+    outline-offset: -3px;
+    border-radius: 6px;
+  }
+  :is(tr, li):has(.row-link:active) {
+    background: var(--raised);
+  }
+  .entry-list td[data-field="name"] {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .entry-list td[data-field="nominal"] {
+    grid-area: 1 / 2;
+    text-align: right;
+  }
+  .workspace .entry-list td[data-field="transactionDate"] {
+    grid-area: 2 / 2;
+    text-align: right;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .record-actions > .row-extra {
+    display: none;
+  }
+  .record-actions > .button {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+@media (max-width: 767px) {
+  .management-search-toolbar > .field {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .management-toolbar-actions {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .view-options {
+    width: 100%;
+  }
+  .view-options > .button {
+    flex: 1 1 auto;
+    padding-inline: 4px;
+  }
+  .section-switch > .button {
+    flex: 1 0 auto;
+    padding-inline: 8px;
+  }
+  tr:has(.row-link),
+  .management-list tbody tr,
+  .account-list > li {
+    padding-inline: 16px;
+  }
+  .account-list > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 14px;
+    padding-block: 14px;
+  }
+  .account-list .entry-symbol {
+    display: none;
+  }
+  .account-list .record-actions {
+    grid-column: 1 / -1;
+  }
+  .account-list .record-actions:not(:has(.button:not(.row-extra))) {
+    display: none;
+  }
+  .management-list tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .workspace .management-list tbody td[data-label] {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .workspace
+    .management-list
+    tbody
+    td:is([data-field="name"], [data-field="actions"]) {
+    display: block;
+  }
+  .management-list tbody td[data-label]::before {
+    font-size: 13px;
+  }
+}
+
+/* Audit filters: short fields pair up, dates and IDs keep the full width. */
+.ops-query :is(.field > label, .ops-multi-field > span:first-child) {
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .ops-audit-filters,
+  .ops-audit-source {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 10px;
+  }
+  .ops-audit-filters > .field:has(.date-control),
+  .ops-audit-filters > .field:nth-child(3),
+  .ops-audit-filters > .ops-multi-field,
+  .ops-audit-source > .field:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Dashboard period */
+.fin-date-control > .view-options {
+  width: auto;
+}
+.fin-date-control > .icon-button {
+  flex: none;
+}
+@media (max-width: 640px) {
+  .fin-date-control {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .fin-date-control > .view-options {
+    flex: 1 0 100%;
+  }
+  .fin-date-control .date-control {
+    flex: 1;
+    max-width: none;
+    margin: 0;
+  }
+}
+
+.form-grid > .field:only-child {
+  grid-column: 1 / -1;
+}
+.workspace .panel > .panel-head + .panel-body {
+  padding-top: 6px;
+}
+.fin-transaction-name,
+.terminal .fin-chart-data > summary {
+  min-height: var(--control-compact);
+}
+.fin-sidebar nav > section > .button {
+  min-height: 44px;
+}
+
+/* The pocket in use: a menu button, sized like the others. */
+.fin-workbar .account-trigger {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  padding: 0 12px;
+  border-color: var(--line);
+}
+.fin-workbar .fin-context {
+  min-width: 0;
+}
+
+/* A phone held sideways: the page needs the height more than the chrome. */
+@media (max-width: 1023px) and (max-height: 500px) {
+  .terminal .fin-topbar {
+    position: static;
+  }
+  .mobile-dock > .button {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 44px;
+  }
+}
+
+.management-toolbar-actions {
+  display: flex;
+  gap: 8px;
+}
+/* Two worded actions leave no room for the title beside them on a phone. */
+@media (max-width: 640px) {
+  .page-head:has(
+    .actions > .button:not(.icon-button) ~ .button:not(.icon-button)
+  ) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+  .page-head:has(
+      .actions > .button:not(.icon-button) ~ .button:not(.icon-button)
+    )
+    > .actions {
+    order: 1;
+  }
+}
+
+/* Narrow phones: a title and its main action no longer share one line. */
+@media (max-width: 380px) {
+  .page-head:has(.button.primary) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
+  }
+  .page-head:has(.button.primary) > p {
+    order: 1;
+    margin-top: -6px;
+  }
+  .page-head:has(.button.primary) > .actions {
+    order: 2;
+  }
+  .page-head > .actions > .button.primary {
+    flex: 1;
+  }
+}
+
+/* A tablet beside the sidebar is still used by finger. */
+@media (pointer: coarse) {
+  .fin-workbar
+    :is(
+      .account-trigger,
+      .fin-tabs > .button,
+      .tab > button,
+      .fin-context-actions > .button
+    ),
+  .fin-donut-legend :is(button, li > *) {
+    min-height: 44px;
+  }
+  .fin-workbar .fin-tabs > .button,
+  .fin-workbar .tab > button:not([role="tab"]) {
+    min-width: 44px;
+  }
+  .fin-transaction-name {
+    min-width: 44px;
+  }
+}
+@media (pointer: coarse) and (min-width: 1024px) {
+  .row-link {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+.fin-brand small {
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.fin-overview .panel-head {
+  flex-wrap: nowrap;
+}
+.fin-mobile-nav .fin-menu-close,
+.dialog > .panel-head > .button[aria-label="Tutup dialog"] {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.terminal .fin-mobile-nav .fin-mobile-only {
+  color: var(--cream);
+}
+
+/* A record: its headline, then plain facts. */
+.dialog .record-section {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.record-section > h3 {
+  padding: 0 0 8px;
+  background: none;
+  font-size: 14px;
+}
+.record-section .key-values {
+  padding: 12px 0 0;
+}
+/* A short field left alone on its row takes the row. */
+.form-grid > .field:first-child:has(+ .field textarea) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 380px) {
+  .workspace .metric {
+    padding-inline: 12px;
+  }
+  .workspace .metric > strong {
+    font-size: 15px;
+    letter-spacing: -0.02em;
+  }
+  .pager {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .pager > :not(.button) {
+    order: -1;
+    flex: 1 0 100%;
+    text-align: center;
+  }
+  .pager > .button {
+    flex: 1;
+  }
+}

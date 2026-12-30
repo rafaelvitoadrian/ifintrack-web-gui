@@ -1,3 +1,4 @@
+import { fmtDate } from "./format.js";
 function dateOnly(value) {
   if (!value) return "";
   const date = String(value).slice(0, 10);
@@ -5,9 +6,10 @@ function dateOnly(value) {
 }
 
 function periodText(from, to, model) {
+  const day = (value) => value && fmtDate(`${dateOnly(value)}T12:00:00`);
   if (from || to)
-    return `Periode laporan: ${from || "awal data"} s/d ${to || "hari ini"}`;
-  return `Seluruh periode transaksi: ${model.firstDate || "—"} s/d ${model.lastDate || "—"}`;
+    return `Periode laporan: ${day(from) || "awal data"} – ${day(to) || "hari ini"}`;
+  return `Seluruh periode transaksi: ${day(model.firstDate) || "—"} – ${day(model.lastDate) || "—"}`;
 }
 
 function summarize(account, transactions, categories, range = {}) {
