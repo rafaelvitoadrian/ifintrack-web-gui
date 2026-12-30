@@ -26,6 +26,7 @@ import {
   needsAccounts,
   permissionIndex,
 } from "../utils/permissions.js";
+import { Icon } from "../components/Icon.jsx";
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -282,7 +283,7 @@ export function AppProvider({ children }) {
               aria-label="Tutup notifikasi"
               onClick={() => setNotice(null)}
             >
-              ×
+              <Icon name="close" size={16} />
             </button>
           </div>
         )}

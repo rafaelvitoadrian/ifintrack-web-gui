@@ -654,7 +654,7 @@ function ScheduleWorkspace({ ping }) {
                 variant="primary"
                 disabled={resource.loading || !metadataReady}
               >
-                Search
+                Cari
               </Button>
               <Button
                 disabled={!resource.loading}
@@ -663,7 +663,7 @@ function ScheduleWorkspace({ ping }) {
                   request.current?.abort();
                 }}
               >
-                Stop
+                Hentikan
               </Button>
               <Button
                 onClick={() => {
@@ -675,7 +675,7 @@ function ScheduleWorkspace({ ping }) {
                   setError("");
                 }}
               >
-                Clear
+                Bersihkan
               </Button>
               <Button
                 onClick={() =>

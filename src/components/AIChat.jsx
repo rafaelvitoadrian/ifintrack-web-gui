@@ -478,16 +478,17 @@ function LegacyAIChat({ hidden, onMinimize, onClose, onAgent }) {
               Analisis baru
             </Button>
           )}
-          <Button onClick={onMinimize} aria-label="Minimalkan chat">
-            −
-          </Button>
           <Button
+            icon="minus"
+            onClick={onMinimize}
+            aria-label="Minimalkan chat"
+          />
+          <Button
+            icon="close"
             onClick={onClose}
             disabled={isExecuting}
             aria-label="Tutup chat"
-          >
-            ×
-          </Button>
+          />
         </div>
       </header>
       <div className="chat-body" ref={bodyRef}>

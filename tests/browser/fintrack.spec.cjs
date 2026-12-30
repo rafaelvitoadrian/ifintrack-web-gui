@@ -424,7 +424,7 @@ test("an account list with no accounts offers account management", async ({
     page.getByText("Kantong menyimpan saldo dan transaksi", { exact: false }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "+ Buat kantong", exact: true })
+    .getByRole("button", { name: "Buat kantong", exact: true })
     .click();
   await expect(
     page.getByRole("dialog", { name: "Buat kantong" }),
@@ -572,8 +572,7 @@ test("mobile shortcuts keep transaction actions reachable and AI prompts editabl
   await expect(row).toContainText("320.000");
   for (const item of [
     row.locator(".money"),
-    row.getByRole("button", { name: "Detail" }),
-    row.getByRole("button", { name: "Edit" }),
+    row.locator(".row-link"),
   ]) {
     await expect(item).toBeVisible();
     const bounds = await item.boundingBox();
@@ -679,4 +678,122 @@ test("users change their own password from the profile and sign in again", async
     },
   ]);
   expect(errors).toEqual([]);
+});
+
+const pages = [
+  "dashboard",
+  "transaksi",
+  "akun",
+  "kategori",
+  "report",
+  "dailyschedule",
+  "audit",
+  "users",
+  "userroles",
+  "pengaturan",
+];
+
+async function openPage(page, route) {
+  await page.evaluate((route) => {
+    sessionStorage.setItem(
+      "fintrack.tabs",
+      JSON.stringify({
+        seq: 2,
+        activeId: 1,
+        tabs: [{ id: 1, route, params: {}, akunId: 1 }],
+      }),
+    );
+  }, route);
+  await page.reload();
+  await expect(page.locator("main h1").first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+}
+
+for (const [name, viewport] of Object.entries({
+  "narrow phone": { width: 320, height: 640 },
+  "phone held sideways": { width: 844, height: 390 },
+  tablet: { width: 768, height: 1024 },
+})) {
+  test(`every page fits a ${name} with full-size touch targets`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await fixture(page);
+    await page.goto("/");
+    for (const route of pages) {
+      await openPage(page, route);
+      const problems = await page.evaluate(() => {
+        const found = [];
+        if (document.documentElement.scrollWidth > innerWidth)
+          found.push(`page is ${document.documentElement.scrollWidth}px wide`);
+        const title = document.querySelector("main h1").getBoundingClientRect();
+        for (const button of document.querySelectorAll("main .button")) {
+          if (!button.checkVisibility()) continue;
+          const box = button.getBoundingClientRect();
+          const label = button.ariaLabel || button.textContent;
+          if (box.height < 44) found.push(`${label}: ${box.height}px high`);
+          if (button.scrollWidth > button.clientWidth + 1)
+            found.push(`${label}: text is cut off`);
+          if (
+            box.left < title.right &&
+            box.right > title.left &&
+            box.top < title.bottom &&
+            box.bottom > title.top
+          )
+            found.push(`${label}: covers the title`);
+        }
+        return found;
+      });
+      expect(problems, route).toEqual([]);
+    }
+  });
+}
+
+test("buttons share one height and each page has one main action", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await fixture(page);
+  await page.goto("/");
+  for (const route of pages) {
+    await openPage(page, route);
+    const head = await page
+      .locator(":is(.page-head, .fin-welcome) .button:visible")
+      .evaluateAll((buttons) => buttons.map((button) => button.offsetHeight));
+    expect(new Set(head).size, route).toBeLessThanOrEqual(1);
+    expect(
+      await page.locator("main .button.primary:visible").count(),
+      route,
+    ).toBeLessThanOrEqual(1);
+  }
+});
+
+test("on a phone the whole row opens the record", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page);
+  await page.goto("/");
+  await openPage(page, "transaksi");
+  const row = page.locator("tbody tr").first();
+  await row.scrollIntoViewIfNeeded();
+  const box = await row.boundingBox();
+  await page.mouse.click(box.x + box.width - 20, box.y + box.height / 2);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Edit" })).toBeVisible();
+});
+
+test("the date picker shows all seven days on a narrow phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await fixture(page);
+  await page.goto("/");
+  await openPage(page, "report");
+  await page.locator(".date-trigger").first().click();
+  const picker = page.locator(".date-popover:popover-open");
+  await expect(picker).toBeVisible();
+  expect(
+    await picker.evaluate((node) => node.scrollWidth - node.clientWidth),
+  ).toBeLessThanOrEqual(0);
+  await expect(picker.locator(".rdp-weekday")).toHaveCount(7);
 });

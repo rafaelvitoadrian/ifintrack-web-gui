@@ -247,10 +247,10 @@ test("audit parity loads backend metadata, selects actual events and redacts ent
 }) => {
   const state = await fixture(page);
   await expect(
-    page.getByRole("button", { name: "Search", exact: true }),
+    page.getByRole("button", { name: "Cari", exact: true }),
   ).toBeEnabled();
   await page.getByLabel("Limit", { exact: true }).fill("10");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Cari", exact: true }).click();
   await expect(auditTable(page).locator("tbody tr")).toHaveCount(2);
   await expect(entryTable(page).locator("tbody tr")).toHaveCount(3);
   const query = new URLSearchParams(
@@ -304,7 +304,7 @@ test("audit parity loads backend metadata, selects actual events and redacts ent
   await page.getByRole("button", { name: "Entry name", exact: true }).click();
   await page.getByRole("checkbox", { name: "CREATED", exact: true }).check();
   await page.getByRole("button", { name: "OK", exact: true }).click();
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Cari", exact: true }).click();
   await expect(entryTable(page).locator("tbody tr")).toHaveCount(1);
   expect(
     new URLSearchParams(
@@ -335,13 +335,13 @@ test("audit metadata, search and entry failures provide independent retries", as
     "Metadata fixture unavailable",
   );
   await expect(
-    page.getByRole("button", { name: "Search", exact: true }),
+    page.getByRole("button", { name: "Cari", exact: true }),
   ).toBeDisabled();
   await page.getByRole("button", { name: "Coba lagi", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Search", exact: true }),
+    page.getByRole("button", { name: "Cari", exact: true }),
   ).toBeEnabled();
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Cari", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Audit search fixture unavailable",
   );
@@ -371,7 +371,7 @@ test("schedule parity supports column filters, API filter queries, row menu and 
   await page.getByRole("button", { name: "Status", exact: true }).click();
   await page.getByRole("checkbox", { name: "DONE", exact: true }).uncheck();
   await page.getByRole("button", { name: "OK", exact: true }).click();
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Cari", exact: true }).click();
   await expect
     .poll(
       () =>
@@ -437,7 +437,7 @@ test("narrow operations keep multi-filters visible, audit details and timeline w
   await page.setViewportSize({ width: 390, height: 844 });
   const state = await fixture(page);
   await expect(
-    page.getByRole("button", { name: "Search", exact: true }),
+    page.getByRole("button", { name: "Cari", exact: true }),
   ).toBeEnabled();
   await page.getByRole("button", { name: "Event type", exact: true }).click();
   const options = page.getByRole("group", {
@@ -455,7 +455,7 @@ test("narrow operations keep multi-filters visible, audit details and timeline w
   await expect(
     page.getByRole("button", { name: "Event type", exact: true }),
   ).toBeFocused();
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Cari", exact: true }).click();
   await expect(auditTable(page).locator("tbody tr")).toHaveCount(1);
   await entryTable(page)
     .getByRole("button", { name: "Lihat data", exact: true })
@@ -511,7 +511,7 @@ test("audit on the production API has every filter and shows the event list", as
     await expect(page.getByLabel(label, { exact: true }).first()).toBeVisible();
   for (const name of ["Event type", "Entry name"])
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Cari", exact: true }).click();
   await expect(auditTable(page).locator("tbody tr")).toHaveCount(2);
   for (const column of ["Type", "Name", "Timestamp", "User", "Participant"])
     await expect(
@@ -533,7 +533,7 @@ test("audit on the production API has every filter and shows the event list", as
       entryTable(page).getByRole("columnheader", { name: column }),
     ).toBeVisible();
   await page.getByLabel("Event ID", { exact: true }).fill("audit-b");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Cari", exact: true }).click();
   await expect(auditTable(page).locator("tbody tr")).toHaveCount(1);
   expect(
     requests.filter((row) => row.path === "/event/events").length,

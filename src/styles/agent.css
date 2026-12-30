@@ -8,7 +8,7 @@
   flex-wrap: wrap;
 }
 .agent-thread-toolbar label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .agent-thread-toolbar select {
@@ -25,7 +25,7 @@
 .agent-chat-actions .button {
   min-height: 36px;
 }
-@media (max-width: 540px) {
+@media (max-width: 640px) {
   .agent-thread-toolbar {
     padding: 10px;
   }

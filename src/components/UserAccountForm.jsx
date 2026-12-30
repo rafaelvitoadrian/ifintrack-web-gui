@@ -523,7 +523,7 @@ export function UserAccountForm({
             {!readOnly && (
               <div className="actions">
                 <Button disabled={disabled} onClick={() => setPicker(!picker)}>
-                  Add permission profile
+                  Tambah profil izin
                 </Button>
                 <Button
                   disabled={disabled || !current || active === "new"}
@@ -535,7 +535,7 @@ export function UserAccountForm({
                     setActive(individual ? "new" : profileId(next[0]));
                   }}
                 >
-                  Remove
+                  Hapus
                 </Button>
                 {creating && (
                   <label className="check">
@@ -719,7 +719,7 @@ export function UserAccountForm({
               disabled={busy || index === 0}
               onClick={() => setTab(sections[index - 1][0])}
             >
-              Back
+              Kembali
             </Button>
           )}
           {creating && (
@@ -727,7 +727,7 @@ export function UserAccountForm({
               disabled={busy || index === sections.length - 1}
               onClick={next}
             >
-              Next
+              Lanjut
             </Button>
           )}
           <Button
@@ -737,7 +737,7 @@ export function UserAccountForm({
               onCancel();
             }}
           >
-            {readOnly ? "Tutup" : "Cancel"}
+            {readOnly ? "Tutup" : "Batal"}
           </Button>
           {!readOnly && (
             <Button
@@ -745,7 +745,11 @@ export function UserAccountForm({
               variant="primary"
               disabled={busy || !profilesLoaded}
             >
-              {verifyOnly ? "Verifikasi ulang" : creating ? "Finish" : "Simpan"}
+              {verifyOnly
+                ? "Verifikasi ulang"
+                : creating
+                  ? "Buat user"
+                  : "Simpan"}
             </Button>
           )}
         </div>

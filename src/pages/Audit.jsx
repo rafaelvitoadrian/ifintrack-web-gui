@@ -335,12 +335,12 @@ export default function Audit() {
                 type="submit"
                 disabled={busy || !metadata}
               >
-                Search
+                Cari
               </Button>
               <Button disabled={!busy && !entryBusy} onClick={stop}>
-                Stop
+                Hentikan
               </Button>
-              <Button onClick={clear}>Clear</Button>
+              <Button onClick={clear}>Bersihkan</Button>
             </div>
             <span role="status">
               {status ||
@@ -417,7 +417,7 @@ export default function Audit() {
             empty={
               events.length
                 ? "Tidak ada event yang sesuai filter."
-                : "Klik Search untuk memuat audit events. Event ID bersifat opsional."
+                : "Klik Cari untuk memuat aktivitas. Semua filter boleh kosong."
             }
             columns={[
               { key: "type", label: "Type" },
@@ -513,7 +513,9 @@ export default function Audit() {
               label: "Data",
               render: (row) =>
                 row.data != null && (
-                  <Button onClick={() => showEntry(row)}>Lihat data</Button>
+                  <Button variant="quiet" onClick={() => showEntry(row)}>
+                    Lihat data
+                  </Button>
                 ),
             },
           ]}

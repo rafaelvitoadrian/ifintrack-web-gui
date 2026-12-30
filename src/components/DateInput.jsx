@@ -218,7 +218,6 @@ export function DateInput({
         }}
       >
         <header className="date-popover-head">
-          <span>Kalender</span>
           <strong>{label}</strong>
         </header>
         {open && (

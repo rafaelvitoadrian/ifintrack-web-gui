@@ -65,12 +65,12 @@ export function RoleSearch({
             <span key={roleId(role)}>
               {role.shortname}
               <Button
+                icon="close"
+                variant="quiet"
                 disabled={disabled}
                 aria-label={`Lepas role ${role.shortname}`}
                 onClick={() => toggle(role)}
-              >
-                ×
-              </Button>
+              />
             </span>
           ))}
         </div>

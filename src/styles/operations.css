@@ -14,21 +14,11 @@
 .terminal .ops-row-menu {
   border-radius: 9px;
 }
-.terminal .ops-multi summary {
-  min-height: 38px;
-}
 .terminal .ops-multi-popup {
   top: calc(100% + 5px);
 }
 .terminal .ops-row-menu .button {
   justify-content: flex-start;
-}
-.terminal .ops-query input:not([type="checkbox"]),
-.terminal .ops-query select {
-  min-height: 38px;
-}
-.operations-page .page-head {
-  margin-bottom: 14px;
 }
 .operations-page .ops-query-panel > .panel-head {
   min-height: 32px;
@@ -63,12 +53,6 @@
 .ops-query .field > label,
 .ops-field-label {
   color: var(--muted);
-  font-size: 11px;
-}
-.ops-query input:not([type="checkbox"]),
-.ops-query select,
-.ops-multi summary {
-  min-height: 32px;
   font-size: 12px;
 }
 .ops-audit-source {
@@ -98,12 +82,8 @@
 }
 .ops-commandbar > span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-}
-.ops-commandbar .button {
-  min-height: 32px;
-  min-width: 76px;
 }
 .ops-multi-field {
   position: relative;
@@ -123,8 +103,6 @@
   align-items: center;
   gap: 10px;
   list-style: none;
-  border: 1px solid var(--line);
-  background: var(--bg);
   padding: 5px 9px;
 }
 .ops-multi summary::-webkit-details-marker {
@@ -167,30 +145,6 @@
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
-.ops-type-tabs {
-  display: flex;
-  gap: 0;
-  border-bottom: 1px solid var(--line);
-  overflow-x: auto;
-  background: var(--raised);
-}
-.ops-type-tabs .button {
-  flex-shrink: 0;
-  border: 0;
-  border-right: 1px solid var(--line);
-  border-bottom: 2px solid transparent;
-  font-size: 11px;
-  padding: 9px 12px;
-  white-space: nowrap;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ops-type-tabs [aria-selected="true"] {
-  border-bottom-color: var(--accent);
-  background: var(--panel);
-  color: var(--accent);
-}
 .ops-audit-results [role="tabpanel"] > .table-scroll {
   min-height: 110px;
   max-height: 32dvh;
@@ -205,10 +159,10 @@
   border-right: 1px solid var(--line);
 }
 .operations-page table {
-  font-size: 11px;
+  font-size: 12px;
 }
 .operations-page th {
-  font-size: 10px;
+  font-size: 12px;
 }
 .ops-audit-results table {
   min-width: 900px;
@@ -217,22 +171,14 @@
   background: color-mix(in srgb, var(--accent) 15%, var(--panel));
 }
 .ops-audit-results tbody tr[aria-selected="true"] td:first-child {
-  box-shadow: inset 3px 0 var(--accent);
+  font-weight: 650;
 }
 .ops-cell-button {
   display: block;
-  color: inherit;
-  padding: 0;
-  border: 0;
-  background: transparent;
   text-align: left;
-  font-size: inherit;
-  line-height: inherit;
-  min-height: 26px;
   overflow-wrap: anywhere;
 }
 .ops-cell-button:hover {
-  color: var(--accent);
   text-decoration: underline;
 }
 .ops-split-heading {
@@ -247,7 +193,7 @@
 }
 .ops-split-heading > span,
 .ops-selection-id {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .ops-selection-id {
@@ -293,7 +239,7 @@
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: 12px;
   background: var(--bg);
   border: 1px solid var(--line);
 }
@@ -322,9 +268,7 @@
 .ops-column-filters select {
   min-width: 70px;
   width: 100%;
-  min-height: 28px;
   padding: 3px 6px;
-  font-size: 11px;
   font-weight: 400;
 }
 .ops-statusbar {
@@ -336,11 +280,11 @@
   background: var(--raised);
   padding: 6px 10px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .ops-filter-note {
   padding: 7px 12px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .ops-row-menu {
@@ -359,8 +303,6 @@
 }
 .ops-row-menu .button {
   text-align: left;
-  border: 0;
-  padding: 7px 10px;
 }
 .ops-gantt-legend {
   display: flex;
@@ -369,7 +311,7 @@
   align-items: center;
   padding: 10px 12px;
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
 }
 .ops-gantt-dot {
   width: 10px;
@@ -389,7 +331,7 @@
 .ops-gantt-tick,
 .ops-gantt-label {
   fill: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .ops-gantt-link {
   color: var(--focus);
@@ -417,12 +359,12 @@
 .ops-gantt-node:focus .ops-gantt-label {
   fill: var(--text);
 }
-@media (max-width: 1100px) {
+@media (max-width: 1279px) {
   .ops-schedule-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .ops-audit-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -433,25 +375,15 @@
   .ops-audit-source > .field {
     grid-template-columns: minmax(0, 1fr);
   }
-  .ops-commandbar .button {
-    min-height: 40px;
-  }
   .ops-commandbar > span {
     width: 100%;
-  }
-  .ops-type-tabs .button {
-    min-height: 40px;
-  }
-  .operations-page .page-head {
-    align-items: flex-start;
-    flex-wrap: wrap;
   }
   .ops-split-heading {
     align-items: flex-start;
     flex-wrap: wrap;
   }
 }
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .ops-audit-filters,
   .ops-schedule-filters,
   .ops-audit-source {
@@ -477,8 +409,5 @@
 @media (pointer: coarse) {
   .ops-multi-options .check {
     min-height: 40px;
-  }
-  .ops-cell-button {
-    min-height: 34px;
   }
 }

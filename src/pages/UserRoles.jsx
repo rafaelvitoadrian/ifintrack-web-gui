@@ -18,6 +18,7 @@ import {
   Notice,
   PageHeader,
   Panel,
+  RefreshButton,
   Resource,
   useDialogBusy,
   useDialogs,
@@ -437,7 +438,7 @@ export default function UserRoles() {
     dialogs.open({
       title: role
         ? `User role · ${role.shortname || role.name || ""}`
-        : "New user role",
+        : "Tambah role",
       render: (close) => (
         <RoleEditor
           role={role}
@@ -466,13 +467,12 @@ export default function UserRoles() {
           permission="userroles"
           access="initiate"
           variant="primary"
+          icon="plus"
           onClick={() => open()}
         >
-          + New user role
+          Tambah role
         </Button>
-        <Button disabled={results.loading} onClick={results.reload}>
-          Muat ulang
-        </Button>
+        <RefreshButton disabled={results.loading} onClick={results.reload} />
       </PageHeader>
       <Panel title="Daftar user roles" className="management-list roles-list">
         <form
@@ -516,20 +516,22 @@ export default function UserRoles() {
           </Field>
           <div className="management-toolbar-actions">
             <Button type="submit" disabled={resource.loading}>
-              Search
+              Cari
             </Button>
-            <Button
-              disabled={resource.loading}
-              onClick={() => {
-                setInput("");
-                setQuery("");
-                setSearchBy("all");
-                setQueryBy("all");
-                resource.reload();
-              }}
-            >
-              Tampilkan semua
-            </Button>
+            {(query || input || searchBy !== "all") && (
+              <Button
+                disabled={resource.loading}
+                onClick={() => {
+                  setInput("");
+                  setQuery("");
+                  setSearchBy("all");
+                  setQueryBy("all");
+                  resource.reload();
+                }}
+              >
+                Hapus filter
+              </Button>
+            )}
           </div>
         </form>
         {["username", "email"].includes(searchBy) && (
@@ -544,7 +546,7 @@ export default function UserRoles() {
         )}
         {!results.loading && !results.error && (
           <p className="management-count" role="status">
-            Total: <strong>{resource.data?.length || 0}</strong> roles
+            Total: <strong>{resource.data?.length || 0}</strong> role
             {query && <span> · {roles.length} ditampilkan</span>}
           </p>
         )}
@@ -569,7 +571,9 @@ export default function UserRoles() {
                 label: "Aksi",
                 render: (role) => (
                   <div className="management-row-actions single-action">
-                    <Button onClick={() => open(role)}>Detail</Button>
+                    <Button variant="quiet" onClick={() => open(role)}>
+                      Detail
+                    </Button>
                   </div>
                 ),
               },

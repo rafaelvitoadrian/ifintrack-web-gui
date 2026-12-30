@@ -224,7 +224,19 @@ export function Shell({ children }) {
           <span>{session.theme === "dark" ? "Mode terang" : "Mode gelap"}</span>
           <span className="fin-theme-switch" />
         </Button>
-        <Button className="fin-mobile-logout" onClick={confirmLogout}>
+        {can("log") && (
+          <Button
+            className="fin-mobile-only"
+            onClick={() => {
+              mobileRef.current?.close();
+              setLogOpen(true);
+            }}
+          >
+            <Icon name="server" size={18} />
+            <span>Log request API</span>
+          </Button>
+        )}
+        <Button className="fin-mobile-only danger" onClick={confirmLogout}>
           <Icon name="logout" size={18} />
           <span>Keluar</span>
         </Button>
@@ -330,12 +342,13 @@ export function Shell({ children }) {
               <Icon name="down" size={14} />
             </Button>
             <Button
-              className="fin-icon-button"
+              variant="quiet"
+              icon="logout"
+              className="fin-logout"
               aria-label="Keluar"
+              title="Keluar"
               onClick={confirmLogout}
-            >
-              <Icon name="logout" size={18} />
-            </Button>
+            />
           </div>
         </header>
         <div className="fin-workbar">
@@ -353,7 +366,7 @@ export function Shell({ children }) {
                     : "Menghubungkan"}
               </span>
               {can("log") && (
-                <Button onClick={() => setLogOpen(!logOpen)}>
+                <Button variant="quiet" onClick={() => setLogOpen(!logOpen)}>
                   Log {logs.length}
                 </Button>
               )}

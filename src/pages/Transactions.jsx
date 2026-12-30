@@ -16,12 +16,14 @@ import {
   PageHeader,
   Pager,
   Panel,
+  RefreshButton,
   Resource,
+  RowLink,
   useDialogs,
 } from "../components/ui.jsx";
 import { RecordDetails } from "../components/RecordDetails.jsx";
 
-export function transactionColumns(categories = [], action) {
+export function transactionColumns(categories = [], onOpen, action) {
   return [
     {
       key: "transactionDate",
@@ -41,7 +43,7 @@ export function transactionColumns(categories = [], action) {
             <Icon name={Number(row.jenis) === 1 ? "up" : "expense"} size={18} />
           </span>
           <div>
-            <strong>{row.name || "—"}</strong>
+            <RowLink onClick={() => onOpen(row)}>{row.name || "—"}</RowLink>
             <small className="subtext">
               {row.category?.category_name ||
                 categories.find(
@@ -205,12 +207,13 @@ export default function Transactions() {
           permission="transaksi"
           access="initiate"
           variant="primary"
+          icon="plus"
           disabled={resource.loading}
           onClick={() => edit()}
         >
-          + Catat transaksi
+          Catat transaksi
         </Button>
-        <Button onClick={resource.reload}>Muat ulang</Button>
+        <RefreshButton onClick={resource.reload} />
       </PageHeader>
       {resource.data && (
         <section className="ledger-summary" aria-label="Ringkasan hasil filter">
@@ -304,10 +307,13 @@ export default function Transactions() {
                 : "Belum ada transaksi di kantong ini."
             }
             rows={rows}
-            columns={transactionColumns(categories, (row) => (
+            columns={transactionColumns(categories, detail, (row) => (
               <div className="actions">
-                <Button onClick={() => detail(row)}>Detail</Button>
+                <Button variant="quiet" onClick={() => detail(row)}>
+                  Detail
+                </Button>
                 <Button
+                  variant="quiet"
                   permission="transaksi"
                   access="initiate"
                   onClick={() => edit(row)}

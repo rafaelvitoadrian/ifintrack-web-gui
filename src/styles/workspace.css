@@ -36,7 +36,7 @@
 }
 .fin-sidebar nav h2 {
   margin-bottom: 6px;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.07em;
   color: var(--muted);
 }
@@ -80,7 +80,7 @@
 .fin-theme-switch {
   background: #ffffff32;
 }
-.fin-mobile-nav .fin-mobile-logout {
+.fin-mobile-nav .fin-mobile-only {
   color: var(--cream);
   border-color: var(--line);
 }
@@ -139,7 +139,7 @@
   font-size: 13px;
 }
 .fin-tabs .tab small {
-  font-size: 11px;
+  font-size: 12px;
 }
 .mobile-dock {
   display: none;
@@ -150,64 +150,16 @@
   margin: 0 auto;
   padding-block: 28px 42px;
 }
-.workspace .page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin: 0 0 24px;
-  flex-wrap: wrap;
-}
-.page-identity {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  min-width: 0;
-}
-.page-identity > div {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.page-symbol {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  flex: none;
-  border-radius: 16px;
-  background: var(--nav-active);
-  color: var(--text);
-}
-.page-identity h1,
 .fin-welcome h1 {
   font-size: clamp(26px, 2.3vw, 35px);
   line-height: 1.2;
   letter-spacing: -0.04em;
   font-weight: 680;
 }
-.page-identity p,
 .fin-welcome-copy p {
   color: var(--muted);
   font-size: 14px;
   line-height: 1.5;
-}
-.page-head .actions {
-  gap: 10px;
-}
-.workspace .page-head .button,
-.dialog .form-actions .button {
-  min-height: 44px;
-  padding: 10px 16px;
-  font-size: 14px;
-}
-.workspace .page-head .button:not(.primary) {
-  background: var(--panel);
-}
-.workspace .page-head .button:not(.primary):hover {
-  background: var(--hover);
-}
-.workspace .page-head .button.primary {
-  order: 1;
 }
 .workspace:not([data-page="dashboard"]) .panel,
 .fin-overview .panel {
@@ -242,13 +194,8 @@
 .workspace:not([data-page="dashboard"])
   :is(input:not([type="checkbox"]), select, textarea),
 .terminal .dialog :is(input:not([type="checkbox"]), select, textarea) {
-  border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--panel));
   background-color: var(--panel);
-  min-height: 42px;
-  font-size: 14px;
   box-shadow: none;
-  border-radius: 10px;
-  line-height: 1.45;
 }
 .workspace .field label,
 .dialog .field label,
@@ -316,33 +263,8 @@
   font-weight: 640;
   letter-spacing: -0.015em;
 }
-.workspace :is(td .actions, .management-row-actions) .button {
-  background: transparent;
-  border-color: transparent;
-  font-size: 13px;
-  min-height: 36px;
-  padding: 6px 10px;
-}
-.workspace :is(td .actions, .management-row-actions) .button:first-child {
-  background: var(--raised);
-  color: var(--text);
-}
-.workspace :is(td .actions, .management-row-actions) .button:hover {
-  border-color: var(--muted);
-  background: var(--hover);
-}
-.workspace :is(td .actions, .management-row-actions) .button.danger {
-  color: var(--negative);
-}
 .workspace td[data-field="actions"] {
   width: 1%;
-}
-.workspace .management-list .management-row-actions {
-  display: flex;
-  flex-wrap: nowrap;
-  width: max-content;
-  min-width: 0;
-  gap: 4px;
 }
 .workspace .management-count {
   padding: 9px 22px;
@@ -359,26 +281,15 @@
 .workspace .management-list .management-toolbar {
   padding-top: 6px;
 }
-.workspace .management-list .management-toolbar .button {
-  min-height: 42px;
-}
 .workspace .operations-page .ops-query[hidden] {
   display: none;
 }
 .workspace .ops-query .ops-multi summary {
   color: var(--text);
-  min-height: 42px;
-  background: var(--panel);
-  font-size: 13px;
-  border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--panel));
 }
 .workspace .ops-commandbar {
   padding-top: 8px;
   gap: 12px;
-}
-.workspace .ops-commandbar .button {
-  min-height: 40px;
-  font-size: 13px;
 }
 .workspace .ops-commandbar > span,
 .workspace .ops-statusbar {
@@ -393,26 +304,8 @@
   font-size: 13px;
   padding: 10px 12px;
 }
-.workspace .ops-column-filters th input:not([type="checkbox"]),
-.workspace .ops-column-filters th select {
-  min-height: 34px;
-  font-size: 13px;
-}
 .workspace .ops-schedule-results td[data-field="status"] {
   font-weight: 650;
-}
-.workspace .ops-type-tabs {
-  padding: 8px 14px 0;
-  gap: 6px;
-}
-.workspace .ops-type-tabs .button {
-  font-size: 13px;
-  min-height: 42px;
-}
-.workspace .ops-type-tabs .button[aria-selected="true"] {
-  background: var(--raised);
-  color: var(--text);
-  font-weight: 700;
 }
 .terminal .dialog {
   border: 1px solid var(--line);
@@ -427,9 +320,6 @@
 }
 .dialog > .panel-head .button[aria-label="Tutup dialog"] {
   width: 40px;
-  height: 40px;
-  background: var(--raised);
-  border: none;
 }
 .dialog-body {
   padding: 22px;
@@ -451,16 +341,6 @@
 .dialog .record-section h3,
 .dialog .record-overview h3 {
   letter-spacing: 0;
-}
-.dialog .role-tabs .button,
-.dialog [role="tablist"] .button {
-  min-height: 40px;
-  font-size: 13px;
-}
-.dialog [role="tablist"] .button[aria-selected="true"] {
-  background: var(--primary-bg);
-  color: var(--primary-ink);
-  border-color: transparent;
 }
 .terminal .account-option {
   padding: 14px 16px;
@@ -560,19 +440,6 @@
   background: color-mix(in srgb, var(--gold) 23%, var(--panel));
   color: var(--negative);
 }
-.workspace .entry-list .toolbar > input {
-  max-width: none;
-}
-.workspace .entry-list td[data-field="internalreference"] {
-  font-size: 13px;
-  color: var(--muted);
-}
-.workspace .entry-list td[data-field="transactionDate"] {
-  white-space: nowrap;
-}
-.workspace .entry-list td[data-field="nominal"] .money {
-  font-size: 15px;
-}
 .wallet-total {
   grid-template-columns: 1.2fr 1fr;
   border: 0;
@@ -592,93 +459,8 @@
 .wallet-list .toolbar {
   justify-content: space-between;
 }
-.account-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.account-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.8fr) minmax(0, 1fr) auto;
-  gap: 22px;
-  align-items: center;
-  padding: 20px 22px;
-}
-.account-list li + li {
-  border-top: 1px solid var(--line);
-}
-.account-list h3 {
-  font-size: 16px;
-  font-weight: 650;
-}
-.account-list .entry-symbol {
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
-}
-.account-list .effective {
-  font-size: 13px;
-  color: var(--muted);
-}
-.account-list .active-wallet {
-  font-size: 12px;
-  color: var(--positive);
-  margin-left: 6px;
-  font-weight: 650;
-}
-.account-list .account-amount {
-  text-align: right;
-  font-size: 17px;
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-.account-list .actions .button {
-  font-size: 13px;
-}
-.account-list .actions .button:last-child {
-  min-width: 80px;
-}
-.view-options {
-  display: flex;
-  background: var(--raised);
-  border-radius: 11px;
-  padding: 3px;
-  gap: 2px;
-  max-width: 100%;
-  flex-wrap: wrap;
-}
-.terminal .view-options .button {
-  color: var(--muted);
-  font-size: 13px;
-  background: transparent;
-  border: none;
-  white-space: nowrap;
-}
-.terminal .view-options .button[aria-pressed="true"] {
-  background: var(--panel);
-  color: var(--text);
-  font-weight: 670;
-  box-shadow: 0 1px 4px #123f3115;
-}
 .category-list .toolbar {
   justify-content: space-between;
-}
-.category-list td[data-field="category_name"] strong {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.category-list td[data-field="category_name"] strong::before {
-  content: "";
-  display: block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--brand-secondary);
-  flex: none;
-}
-.category-list tr:has(.negative) strong::before {
-  background: var(--gold);
 }
 /* Reports, connection details and settings */
 .period-panel .toolbar {
@@ -688,10 +470,6 @@
 .period-panel .toolbar > .field {
   flex: 1;
   max-width: 295px;
-}
-.period-panel .button,
-.api-search .button {
-  min-height: 42px;
 }
 .period-description {
   font-size: 14px;
@@ -735,29 +513,6 @@
 }
 .workspace .two-columns {
   align-items: start;
-}
-.section-switch {
-  display: flex;
-  gap: 4px;
-  overflow-x: auto;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-}
-.workspace .section-switch .button {
-  min-height: 46px;
-  border-radius: 0;
-  flex-shrink: 0;
-  background: none;
-  color: var(--muted);
-  border: none;
-  font-size: 14px;
-  padding: 8px 16px;
-  border-bottom: 2px solid transparent;
-}
-.workspace .section-switch .button[aria-pressed="true"] {
-  color: var(--text);
-  border-color: var(--accent);
-  font-weight: 700;
 }
 .category-bars .bar-track {
   height: 8px;
@@ -1082,7 +837,7 @@
     }
   }
 }
-@media (max-width: 1350px) {
+@media (max-width: 1279px) {
   .fin-sidebar nav .button {
     font-size: 13px;
     gap: 8px;
@@ -1095,10 +850,10 @@
     font-size: 17px;
   }
   .fin-sidebar .fin-brand small {
-    font-size: 8px;
+    font-size: 12px;
   }
 }
-@media (max-width: 1100px) {
+@media (max-width: 1279px) {
   .workspace .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1108,13 +863,6 @@
   .ledger-summary > div {
     padding-inline: 15px;
   }
-  .account-list li {
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-  .account-list .actions {
-    justify-self: end;
-  }
   .account-amount {
     grid-area: 1/2;
   }
@@ -1123,7 +871,7 @@
     padding-inline: 10px;
   }
 }
-@media (max-width: 800px) {
+@media (max-width: 1023px) {
   .fin-shell .workspace {
     padding: 22px 16px 34px;
   }
@@ -1180,29 +928,8 @@
   html:has(.mobile-dock) {
     scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
   }
-  .workspace .page-head {
-    flex-direction: row;
-    gap: 15px;
-    margin-bottom: 18px;
-  }
-  .workspace .page-head .actions {
-    flex-wrap: wrap;
-  }
-  .page-symbol {
-    width: 43px;
-    height: 43px;
-    border-radius: 13px;
-  }
-  .page-identity {
-    gap: 12px;
-  }
-  .page-identity p {
-    font-size: 13px;
-  }
-  .workspace .page-head .button {
-    font-size: 13px;
-    padding: 9px 14px;
-  }
+}
+@media (max-width: 767px) {
   .workspace:not([data-page="dashboard"]) .panel > .panel-head,
   .workspace .panel-body,
   .workspace .toolbar,
@@ -1227,12 +954,6 @@
     min-width: 0;
     flex-basis: 100%;
     max-width: none;
-  }
-  .workspace:not([data-page="dashboard"])
-    :is(input:not([type="checkbox"]), select, textarea),
-  .terminal .dialog :is(input:not([type="checkbox"]), select, textarea) {
-    font-size: 16px;
-    min-height: 44px;
   }
   .workspace .key-values {
     grid-template-columns: minmax(78px, 1fr) minmax(0, 2fr);
@@ -1292,40 +1013,6 @@
   .wallet-total > div:first-child strong {
     font-size: 26px;
   }
-  .account-list li {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
-  }
-  .account-list .actions {
-    justify-self: stretch;
-    gap: 6px;
-  }
-  .account-list .actions .button {
-    flex: 1;
-    min-height: 42px;
-  }
-  .account-list .account-amount {
-    grid-area: 2/1;
-    text-align: left;
-    font-size: 21px;
-  }
-  .account-list .effective br {
-    display: none;
-  }
-  .view-options {
-    width: 100%;
-  }
-  .view-options .button {
-    flex: 1;
-    min-height: 40px;
-    padding-inline: 6px;
-    font-size: 12px;
-  }
-  .section-switch .button {
-    padding-inline: 7px;
-    flex: 1;
-    font-size: 13px;
-  }
   .workspace .metrics .metric {
     padding: 13px;
   }
@@ -1336,7 +1023,7 @@
     font-size: 17px;
   }
   .workspace .metric small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .endpoint summary {
     gap: 8px;
@@ -1367,17 +1054,14 @@
   }
 }
 /* Keep column headers available to screen readers while reflowing each record. */
-@media (max-width: 1020px) {
-  .workspace :is(.entry-list, .category-list, .management-list) .table-scroll,
+@media (max-width: 1023px) {
   .workspace[data-page="report"] .table-scroll {
     max-height: none;
   }
-  .workspace :is(.entry-list, .category-list, .management-list) table,
   .workspace[data-page="report"] table {
     display: block;
     min-width: 0;
   }
-  .workspace :is(.entry-list, .category-list, .management-list) thead,
   .workspace[data-page="report"] thead {
     position: absolute;
     width: 1px;
@@ -1385,11 +1069,9 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .workspace :is(.entry-list, .category-list, .management-list) tbody,
   .workspace[data-page="report"] tbody {
     display: block;
   }
-  .workspace :is(.entry-list, .category-list, .management-list) tbody tr,
   .workspace[data-page="report"] tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -1397,10 +1079,6 @@
     gap: 6px;
     border-bottom: 1px solid var(--line);
   }
-  .workspace:not([data-page="dashboard"])
-    :is(.entry-list, .category-list, .management-list)
-    tbody
-    td,
   .workspace[data-page="report"] tbody tr td {
     display: flex;
     justify-content: space-between;
@@ -1416,10 +1094,6 @@
     border: 0;
     font-size: 13px;
   }
-  .workspace
-    :is(.entry-list, .category-list, .management-list)
-    tbody
-    td[data-label]::before,
   .workspace[data-page="report"] tbody td[data-label]::before {
     content: attr(data-label) / "";
     color: var(--muted);
@@ -1428,49 +1102,9 @@
     flex: none;
     max-width: 40%;
   }
-  .workspace
-    :is(.entry-list, .category-list, .management-list)
-    tbody
-    td:is(
-      [data-field="actions"],
-      [data-field="name"],
-      [data-field="category_name"]
-    )::before {
-    content: none;
-  }
-  .workspace
-    :is(.entry-list, .category-list, .management-list)
-    td:is([data-field="name"], [data-field="category_name"]) {
-    order: -1;
-  }
-  .workspace:not([data-page="dashboard"])
-    :is(.entry-list, .category-list, .management-list)
-    td:is([data-field="name"], [data-field="category_name"]) {
-    text-align: left;
-    font-size: 16px;
-    justify-content: flex-start;
-    margin-bottom: 5px;
-  }
-  .workspace :is(.entry-list, .category-list, .management-list) td:empty {
-    display: none !important;
-  }
   .workspace .table-scroll td .money {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-  .workspace
-    :is(.entry-list, .category-list, .management-list)
-    :is(td .actions, .management-row-actions) {
-    width: 100%;
-    margin-top: 4px;
-  }
-  .workspace
-    :is(.entry-list, .category-list, .management-list)
-    :is(td .actions, .management-row-actions)
-    .button {
-    flex: 1;
-    min-height: 42px;
-    border-color: var(--line);
   }
   .workspace[data-page="report"] tbody td[data-field="name"] {
     flex-wrap: wrap;
@@ -1485,14 +1119,6 @@
     display: none;
   }
   .mobile-dock .button {
-    font-size: 11px;
-  }
-  .workspace .page-head .button {
-    font-size: 12px;
-    padding-inline: 10px;
-  }
-  .terminal .view-options .button {
-    padding-inline: 4px;
     font-size: 12px;
   }
   .ledger-summary > div {
@@ -1500,10 +1126,6 @@
   }
   .ledger-summary strong {
     font-size: 16px;
-  }
-  .workspace .section-switch .button {
-    font-size: 12px;
-    padding-inline: 5px;
   }
 }
 
@@ -1560,45 +1182,7 @@
       stroke-width 160ms ease;
   }
 }
-@media (max-width: 1020px) {
-  .workspace .entry-list tbody tr {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-    grid-template-areas: "name amount" "date reference" "actions actions";
-    align-items: center;
-    column-gap: 8px;
-  }
-  .workspace .entry-list tbody tr td[data-label]::before {
-    content: none;
-  }
-  .workspace .entry-list td[data-field="name"] {
-    grid-area: name;
-  }
-  .workspace .entry-list td[data-field="actions"] {
-    grid-area: actions;
-  }
-  .workspace .entry-list td[data-field="nominal"] {
-    grid-area: amount;
-  }
-  .workspace .entry-list td[data-field="internalreference"] {
-    grid-area: reference;
-  }
-  .workspace .entry-list td[data-field="transactionDate"] {
-    grid-area: date;
-    color: var(--muted);
-  }
-  .workspace[data-page="transaksi"]
-    .entry-list
-    tbody
-    td:is([data-field="internalreference"], [data-field="nominal"]) {
-    justify-content: flex-end;
-  }
-  .workspace[data-page="transaksi"] .entry-list tbody td[data-field="jenis"] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+@media (max-width: 1023px) {
   .workspace .operations-page .table-scroll:has(table)::before {
     content: "Geser tabel untuk melihat kolom lainnya →";
     position: sticky;
@@ -1611,17 +1195,6 @@
   }
   .fin-donut-legend button {
     min-height: 44px;
-  }
-}
-@media (max-width: 540px) {
-  .workspace .entry-list .entry-symbol {
-    display: none;
-  }
-  .workspace .entry-list tbody tr {
-    padding: 14px 12px;
-  }
-  .workspace .entry-list td[data-field="nominal"] .money {
-    font-size: 14px;
   }
 }
 .terminal .ai-drawer .chat-examples > summary {

@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Button } from "./ui.jsx";
+import { Icon } from "./Icon.jsx";
 
 export function MultiFilter({
   label,
@@ -51,7 +52,7 @@ export function MultiFilter({
           }}
         >
           <span>{values.length ? values.join(", ") : emptyLabel}</span>
-          <span aria-hidden="true">▾</span>
+          <Icon name="down" size={16} />
         </summary>
         <div className="ops-multi-popup" id={optionsId}>
           <div
@@ -136,7 +137,7 @@ export function RowMenu({ label, items, disabled }) {
           });
         }}
       >
-        Aksi ▾
+        Aksi <Icon name="down" size={14} />
       </Button>
       <div
         id={id}

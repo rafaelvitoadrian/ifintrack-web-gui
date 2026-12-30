@@ -609,7 +609,7 @@ const nav = (page, name) =>
 
 async function fillNewUser(page) {
   await nav(page, "Manajemen User");
-  await page.getByRole("button", { name: "+ Tambah user" }).click();
+  await page.getByRole("button", { name: "Tambah user" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Nama", { exact: true }).fill("User Baru");
   await dialog.getByLabel("Username", { exact: true }).fill("new-user");
@@ -625,9 +625,9 @@ async function fillNewUser(page) {
   await page.screenshot({
     path: "test-results/users-wizard-details-desktop.png",
   });
-  await dialog.getByRole("button", { name: "Next", exact: true }).click();
-  await dialog.getByRole("button", { name: "Next", exact: true }).click();
-  await dialog.getByRole("button", { name: "Next", exact: true }).click();
+  await dialog.getByRole("button", { name: "Lanjut", exact: true }).click();
+  await dialog.getByRole("button", { name: "Lanjut", exact: true }).click();
+  await dialog.getByRole("button", { name: "Lanjut", exact: true }).click();
   await dialog.getByLabel("Cari short name role").fill("Operator");
   await dialog.getByRole("button", { name: "Cari role", exact: true }).click();
   await dialog
@@ -642,7 +642,7 @@ test("new user creates an individual profile atomically inside the JSON user req
   const { requests, runtimeErrors } = await setup(page);
   const dialog = await fillNewUser(page);
   await dialog
-    .getByRole("button", { name: "Finish", exact: true })
+    .getByRole("button", { name: "Buat user", exact: true })
     .evaluate((button) => {
       button.click();
       button.click();
@@ -675,14 +675,14 @@ test("user validation failure leaves populated fields editable without creating 
 }) => {
   const { requests, runtimeErrors } = await setup(page, { userFailOnce: true });
   const dialog = await fillNewUser(page);
-  await dialog.getByRole("button", { name: "Finish", exact: true }).click();
+  await dialog.getByRole("button", { name: "Buat user", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("Nama ditolak");
   await dialog.getByRole("tab", { name: "Details", exact: true }).click();
   await expect(
     dialog.getByLabel("Username", { exact: true }),
   ).not.toHaveAttribute("readonly", "");
   await dialog.getByLabel("Nama", { exact: true }).fill("Nama diperbaiki");
-  await dialog.getByRole("button", { name: "Finish", exact: true }).click();
+  await dialog.getByRole("button", { name: "Buat user", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(
     requests.filter((request) =>
@@ -778,7 +778,7 @@ test("Users reference wizard validates passwords, supports tabs by keyboard, and
 }) => {
   const { requests, runtimeErrors } = await setup(page);
   await nav(page, "Manajemen User");
-  await page.getByRole("button", { name: "+ Tambah user" }).click();
+  await page.getByRole("button", { name: "Tambah user" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Nama", { exact: true }).fill("User Baru");
   await dialog.getByLabel("Username", { exact: true }).fill("new-user");
@@ -789,7 +789,7 @@ test("Users reference wizard validates passwords, supports tabs by keyboard, and
     .getByLabel("Password", { exact: true })
     .fill("fixture-new-secret");
   await dialog.getByLabel("Retype password", { exact: true }).fill("different");
-  await dialog.getByRole("button", { name: "Next", exact: true }).click();
+  await dialog.getByRole("button", { name: "Lanjut", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText(
     "Konfirmasi password tidak sama",
   );
@@ -797,7 +797,7 @@ test("Users reference wizard validates passwords, supports tabs by keyboard, and
   await dialog
     .getByLabel("Retype password", { exact: true })
     .fill("fixture-new-secret");
-  await dialog.getByRole("button", { name: "Next", exact: true }).click();
+  await dialog.getByRole("button", { name: "Lanjut", exact: true }).click();
   await expect(
     dialog.getByRole("tab", { name: "Permission profiles", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
@@ -839,7 +839,7 @@ test("Users reference wizard validates passwords, supports tabs by keyboard, and
       .locator(".table-scroll")
       .evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBe(true);
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await dialog.getByRole("button", { name: "Batal", exact: true }).click();
   expect(runtimeErrors).toEqual([]);
 });
 
@@ -855,7 +855,7 @@ test("user wizard can assign an existing profile without creating another profil
     .getByLabel("Create individual permission profile", { exact: true })
     .uncheck();
   await dialog
-    .getByRole("button", { name: "Add permission profile", exact: true })
+    .getByRole("button", { name: "Tambah profil izin", exact: true })
     .click();
   await dialog
     .getByRole("checkbox", {
@@ -866,7 +866,7 @@ test("user wizard can assign an existing profile without creating another profil
   await dialog
     .getByRole("button", { name: "Selesai memilih", exact: true })
     .click();
-  await dialog.getByRole("button", { name: "Finish", exact: true }).click();
+  await dialog.getByRole("button", { name: "Buat user", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(
     requests.filter((request) =>
@@ -915,7 +915,7 @@ test("user editor changes profile roles and assignments, while details remain re
     .getByRole("tab", { name: "Permission profiles", exact: true })
     .click();
   await dialog
-    .getByRole("button", { name: "Add permission profile", exact: true })
+    .getByRole("button", { name: "Tambah profil izin", exact: true })
     .click();
   await dialog
     .getByRole("checkbox", {
@@ -970,7 +970,7 @@ test("populated individual user form updates roles through Users and accepts the
     activationStatus: "Active",
   });
   const dialog = await fillNewUser(page);
-  await dialog.getByRole("button", { name: "Finish", exact: true }).click();
+  await dialog.getByRole("button", { name: "Buat user", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await page
     .getByRole("row")
@@ -1094,12 +1094,12 @@ test("missing Vito permissions are reported as unavailable until the backend pro
     .getByRole("tab", { name: "Permission profiles", exact: true })
     .click();
   await expect(
-    dialog.getByRole("button", { name: "Add permission profile", exact: true }),
+    dialog.getByRole("button", { name: "Tambah profil izin", exact: true }),
   ).toBeDisabled();
   await expect(
     dialog.getByText("Belum ada permission profile.", { exact: false }),
   ).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await dialog.getByRole("button", { name: "Batal", exact: true }).click();
   profilesAvailable = true;
   await page.getByRole("button", { name: "Muat ulang", exact: true }).click();
   await expect(
@@ -1146,16 +1146,16 @@ test("management lists keep totals while filtering and render null values as emp
     }),
   );
   await nav(page, "Manajemen User");
-  await expect(page.locator(".management-count")).toHaveText("Total: 2 users");
+  await expect(page.locator(".management-count")).toHaveText("Total: 2 pengguna");
   const first = page.locator(".users-list tbody tr").first();
   await expect(first.locator("td").nth(1)).toHaveText("");
   await expect(first.locator("td").nth(2)).toHaveText("");
   await page.getByLabel("Cari user", { exact: true }).fill("second");
   await expect(page.locator(".management-count")).toHaveText(
-    "Total: 2 users · 1 ditampilkan",
+    "Total: 2 pengguna · 1 ditampilkan",
   );
   await page
-    .getByRole("button", { name: "Tampilkan semua", exact: true })
+    .getByRole("button", { name: "Hapus filter", exact: true })
     .click();
   await expect(page.locator(".users-list tbody tr")).toHaveCount(2);
   await page.screenshot({ path: "test-results/users-list-desktop.png" });
@@ -1166,7 +1166,7 @@ test("management lists keep totals while filtering and render null values as emp
     ),
   ).toBe(true);
   await expect(
-    page.getByRole("button", { name: "+ Tambah user", exact: true }),
+    page.getByRole("button", { name: "Tambah user", exact: true }),
   ).toBeInViewport();
   await page.screenshot({ path: "test-results/users-list-mobile.png" });
   await page.setViewportSize({ width: 1440, height: 960 });
@@ -1192,7 +1192,7 @@ test("management lists keep totals while filtering and render null values as emp
     }),
   );
   await nav(page, "User Roles");
-  await expect(page.locator(".management-count")).toHaveText("Total: 2 roles");
+  await expect(page.locator(".management-count")).toHaveText("Total: 2 role");
   const descriptionColumn = await page
     .locator(".roles-list")
     .getByRole("columnheader", { name: "Description", exact: true })
@@ -1205,14 +1205,14 @@ test("management lists keep totals while filtering and render null values as emp
       .nth(descriptionColumn),
   ).toHaveText("");
   await page.getByLabel("Cari role", { exact: true }).fill("Auditor");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Cari", exact: true }).click();
   await expect(page.locator(".management-count")).toHaveText(
-    "Total: 2 roles · 1 ditampilkan",
+    "Total: 2 role · 1 ditampilkan",
   );
   await page.screenshot({ path: "test-results/roles-list-desktop.png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(
-    page.getByRole("button", { name: "Tampilkan semua", exact: true }),
+    page.getByRole("button", { name: "Hapus filter", exact: true }),
   ).toBeInViewport();
   expect(
     await page.evaluate(
@@ -1231,7 +1231,7 @@ test("User Roles follows details and permission matrix reference with keyboard a
   await expect(
     page.getByRole("cell", { name: "Operator", exact: true }).first(),
   ).toBeVisible();
-  await page.getByRole("button", { name: "+ New user role" }).click();
+  await page.getByRole("button", { name: "Tambah role" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Short name", { exact: true }).fill("New_Operator");
   await dialog.getByLabel("Nama role", { exact: true }).fill("New Operator");
@@ -1363,12 +1363,12 @@ test("existing roles show the entire editable catalog with their own grants and 
     await dialog.getByRole("button", { name: "Tutup", exact: true }).click();
   }
   await page.getByLabel("Cari role", { exact: true }).fill("Auditor");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Cari", exact: true }).click();
   await expect(
     page.getByRole("cell", { name: "Approver", exact: true }),
   ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Tampilkan semua", exact: true })
+    .getByRole("button", { name: "Hapus filter", exact: true })
     .click();
   await expect(
     page.getByRole("cell", { name: "Approver", exact: true }).first(),

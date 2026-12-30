@@ -13,6 +13,7 @@ import {
   PageHeader,
   Pager,
   Panel,
+  RefreshButton,
   Resource,
 } from "../components/ui.jsx";
 import { CategoryBars, Metrics, TrendChart } from "../components/Charts.jsx";
@@ -48,13 +49,22 @@ export default function Report() {
         title="Laporan & Analitik"
         subtitle={`${account.name} · ${account.accountNumber}`}
       >
-        <Button onClick={resource.reload}>Muat ulang</Button>
+        <RefreshButton onClick={resource.reload} />
       </PageHeader>
       <Panel
         title="Periode laporan"
         className="period-panel"
         actions={
           <div className="view-options" role="group" aria-label="Periode cepat">
+            <Button
+              aria-pressed={!from && !to}
+              onClick={() => {
+                setFrom("");
+                setTo("");
+              }}
+            >
+              Semua periode
+            </Button>
             {[0, -1].map((offset) => {
               const now = new Date();
               const first = new Date(
@@ -111,14 +121,6 @@ export default function Report() {
               </select>
             </Field>
           )}
-          <Button
-            onClick={() => {
-              setFrom("");
-              setTo("");
-            }}
-          >
-            Semua periode
-          </Button>
         </div>
       </Panel>
       <Resource resource={resource}>
