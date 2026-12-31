@@ -13,7 +13,8 @@ import { DateInput } from "./DateInput.jsx";
 import { useApp } from "../store/AppProvider.jsx";
 
 export const visibleDataKey = (key) =>
-  CFG.development || !/(^id$|^_?id[A-Z_]|Id$|^ident|eventId$)/i.test(key);
+  CFG.development ||
+  !/(^id$|^_?id[A-Z_]|Id$|^ident|Ident$|eventId$)/i.test(key);
 
 export function Button({
   children,
@@ -143,7 +144,13 @@ export function Money({ value, direction, signed = false }) {
     </span>
   );
 }
-export function Direction({ value }) {
+export function Direction({ value, transfer }) {
+  if (transfer)
+    return (
+      <span>
+        {Number(value) === 1 ? "+ Transfer masuk" : "− Transfer keluar"}
+      </span>
+    );
   return (
     <span className={Number(value) === 1 ? "positive" : "negative"}>
       {Number(value) === 1

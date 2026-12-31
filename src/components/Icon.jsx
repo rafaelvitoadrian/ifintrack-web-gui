@@ -30,6 +30,12 @@ const paths = {
     </>
   ),
   transaksi: <path d="M7 3v17m-4-4 4 4 4-4M17 21V4m-4 4 4-4 4 4" />,
+  anggaran: (
+    <>
+      <path d="M11 4a8.5 8.5 0 1 0 9 9h-9Z" />
+      <path d="M15 3a8 8 0 0 1 6 6h-6Z" />
+    </>
+  ),
   report: <path d="M4 20h16M6 16v-4m6 4V8m6 8V4M4 8l6-4 5 1 5-3" />,
   kategori: (
     <>

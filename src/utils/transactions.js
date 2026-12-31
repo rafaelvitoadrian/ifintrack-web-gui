@@ -1,4 +1,9 @@
 import { toApiDateTime } from "./format.js";
+import { dateKey } from "./period.js";
+/** Now for today, noon for another day, so that no time zone moves the date. */
+export function entryDate(day, now = new Date()) {
+  return day === dateKey(now) ? now : `${day}T12:00:00`;
+}
 export function transactionPayload(values, accountId, record) {
   const payload = {
     name: values.name.trim(),

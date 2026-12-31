@@ -18,6 +18,7 @@ const Report = React.lazy(() => import("./pages/Report.jsx"));
 const Accounts = React.lazy(() => import("./pages/Accounts.jsx"));
 const Categories = React.lazy(() => import("./pages/Categories.jsx"));
 const Transactions = React.lazy(() => import("./pages/Transactions.jsx"));
+const Budgets = React.lazy(() => import("./pages/Budgets.jsx"));
 const Integration = React.lazy(() => import("./pages/Integration.jsx"));
 const DailySchedule = React.lazy(() => import("./pages/DailySchedule.jsx"));
 const Audit = React.lazy(() => import("./pages/Audit.jsx"));
@@ -56,6 +57,7 @@ const pages = {
   akun: Accounts,
   kategori: Categories,
   transaksi: Transactions,
+  anggaran: Budgets,
   integrasi: Integration,
   dailyschedule: DailySchedule,
   audit: Audit,
@@ -121,9 +123,13 @@ function Workspace() {
       </Shell>
     );
   const Page = pages[tabs.active.route];
-  const scoped = ["dashboard", "report", "kategori", "transaksi"].includes(
-    tabs.active.route,
-  );
+  const scoped = [
+    "dashboard",
+    "report",
+    "kategori",
+    "transaksi",
+    "anggaran",
+  ].includes(tabs.active.route);
   return (
     <Shell>
       <PageBoundary key={`${tabs.active.id}:${tabs.active.route}`}>

@@ -25,6 +25,7 @@ const FinanceAgentChat = React.lazy(() =>
     default: module.FinanceAgentChat,
   })),
 );
+import { agentEnabled } from "../services/finance-agent.js";
 import {
   AIActivity,
   beginActivity,
@@ -34,8 +35,7 @@ import {
 export function AIChat({ hidden, onMinimize, onClose }) {
   const { session } = useApp();
   const [mode, setMode] = useStorage("fintrack.ai.mode", "agent");
-  const enabled =
-    globalThis.window?.__AKUN_RUNTIME__?.ai?.agentEnabled === true;
+  const enabled = agentEnabled();
   const props = { hidden, onMinimize, onClose };
   return enabled && mode !== "legacy" ? (
     <React.Suspense

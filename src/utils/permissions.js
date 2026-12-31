@@ -67,7 +67,7 @@ export function hasPermission(index, functionOrMenu, level = "view") {
 
 export function canViewRoute(index, route) {
   // These summaries read all three financial resources.
-  if (["dashboard", "report"].includes(route))
+  if (["dashboard", "report", "anggaran"].includes(route))
     return ["akun", "kategori", "transaksi"].every((menu) =>
       hasPermission(index, menu),
     );

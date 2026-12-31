@@ -4,6 +4,7 @@ export const routes = {
   akun: "Kantong",
   kategori: "Kategori",
   transaksi: "Transaksi",
+  anggaran: "Anggaran",
   integrasi: "Integrasi",
   dailyschedule: "Daily Schedule",
   audit: "Audit Trail",

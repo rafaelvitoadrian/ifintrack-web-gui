@@ -211,6 +211,12 @@ function extractMessage(payload, status, method, path) {
     if (path.startsWith("/api/v1/akunkeuangan/"))
       return "Kantong masih berisi kategori atau transaksi. Hapus transaksinya dulu, lalu kategorinya.";
   }
+  if (path === CFG.paths.transfer || path === CFG.paths.budget) {
+    if ([404, 405].includes(status))
+      return "Kantong atau kategori tidak ditemukan. Muat ulang halaman; jika pesan ini tetap muncul, perbarui backend.";
+    if (status === 409 && path === CFG.paths.budget)
+      return "Kategori ini sudah punya anggaran untuk periode yang sama. Edit anggaran yang ada.";
+  }
   if (status === 409)
     return "Perubahan ditolak. Periksa data duplikat, data yang masih digunakan, atau administrator terakhir.";
   if (status === 400 && path === CFG.paths.changeUserPassword)
@@ -955,6 +961,29 @@ const API = {
     put(CFG.paths.transaksiBase, Object.assign({ json: payload }, opts)),
 
   deleteTransaksi: (id, opts) => archive(CFG.paths.transaksiById, id, opts),
+
+  createTransfer: (payload, opts) =>
+    post(CFG.paths.transfer, {
+      json: payload,
+      timeout: CFG.writeTimeoutMs,
+      ...opts,
+    }),
+  /** Budgets with their use in the period around `date`; [] on older servers. */
+  listBudgets: async (idAkun, date, opts) => {
+    try {
+      const res = await get(CFG.paths.budget, {
+        ...opts,
+        query: { idAkun, date },
+      });
+      return rowsOf(res.data);
+    } catch (error) {
+      if ([404, 405].includes(error.status)) return [];
+      throw error;
+    }
+  },
+  saveBudget: (payload, opts) =>
+    (payload.id ? put : post)(CFG.paths.budget, { json: payload, ...opts }),
+  deleteBudget: (id, opts) => archive(CFG.paths.budgetById, id, opts),
 
   /* Rust returns the pending transaction count. */
   replaySettlement: (opts) =>

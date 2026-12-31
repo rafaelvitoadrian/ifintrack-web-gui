@@ -7,6 +7,7 @@ import { useSettled, useTransactionPage } from "../hooks/useAccountData.js";
 import { fmtMoney, fmtDateTime } from "../utils/format.js";
 import { useTransactionEditor } from "../hooks/useTransactionEditor.js";
 import { useDelete } from "../hooks/useDelete.js";
+import { useTransfer } from "../hooks/useTransfer.js";
 import {
   Button,
   DataTable,
@@ -21,6 +22,7 @@ import {
   RowLink,
   useDialogs,
 } from "../components/ui.jsx";
+import { QuickEntryButton } from "../components/QuickEntry.jsx";
 import { RecordDetails } from "../components/RecordDetails.jsx";
 
 export function transactionColumns(categories = [], onOpen, action) {
@@ -37,15 +39,29 @@ export function transactionColumns(categories = [], onOpen, action) {
         <div className="entry-title">
           <span
             className={
-              Number(row.jenis) === 1 ? "entry-symbol in" : "entry-symbol out"
+              row.transfer
+                ? "entry-symbol"
+                : Number(row.jenis) === 1
+                  ? "entry-symbol in"
+                  : "entry-symbol out"
             }
           >
-            <Icon name={Number(row.jenis) === 1 ? "up" : "expense"} size={18} />
+            <Icon
+              name={
+                row.transfer
+                  ? "integrasi"
+                  : Number(row.jenis) === 1
+                    ? "up"
+                    : "expense"
+              }
+              size={18}
+            />
           </span>
           <div>
             <RowLink onClick={() => onOpen(row)}>{row.name || "—"}</RowLink>
             <small className="subtext">
-              {row.category?.category_name ||
+              {(row.transfer && "Antar kantong") ||
+                row.category?.category_name ||
                 categories.find(
                   (category) =>
                     Number(category.id) === Number(row.category?.id),
@@ -59,7 +75,7 @@ export function transactionColumns(categories = [], onOpen, action) {
     {
       key: "jenis",
       label: "Jenis",
-      render: (row) => <Direction value={row.jenis} />,
+      render: (row) => <Direction value={row.jenis} transfer={row.transfer} />,
     },
     {
       key: "nominal",
@@ -109,6 +125,7 @@ export default function Transactions() {
       setPage(Math.max(pages, 1));
   }, [resource.data, resource.updating, page, pages]);
   const edit = useTransactionEditor(resource);
+  const transfer = useTransfer();
   const remove = useDelete(
     "transaksi",
     "transaksi",
@@ -134,16 +151,18 @@ export default function Transactions() {
           {warning && <Notice tone="warn">{warning}</Notice>}
           <RecordDetails record={record} />
           <div className="actions">
-            <Button
-              permission="transaksi"
-              access="initiate"
-              onClick={() => {
-                close();
-                edit(record);
-              }}
-            >
-              Edit
-            </Button>
+            {!record.transfer && (
+              <Button
+                permission="transaksi"
+                access="initiate"
+                onClick={() => {
+                  close();
+                  edit(record);
+                }}
+              >
+                Edit
+              </Button>
+            )}
             <Button
               permission="transaksi"
               access="initiate"
@@ -153,7 +172,9 @@ export default function Transactions() {
                 remove(
                   record.id,
                   record.name,
-                  `${fmtMoney(record.nominal)} pada ${fmtDateTime(record.transactionDate)}. Saldo kantong ikut disesuaikan.`,
+                  record.transfer
+                    ? `${fmtMoney(record.nominal)} pada ${fmtDateTime(record.transactionDate)}. Catatan di kedua kantong terhapus dan saldonya kembali. Biaya transfer dihapus terpisah.`
+                    : `${fmtMoney(record.nominal)} pada ${fmtDateTime(record.transactionDate)}. Saldo kantong ikut disesuaikan.`,
                 );
               }}
             >
@@ -213,6 +234,12 @@ export default function Transactions() {
         >
           Catat transaksi
         </Button>
+        <QuickEntryButton categories={categories} disabled={!resource.data} />
+        {transfer && (
+          <Button icon="integrasi" onClick={transfer}>
+            Transfer
+          </Button>
+        )}
         <RefreshButton onClick={resource.reload} />
       </PageHeader>
       {resource.data && (
@@ -312,14 +339,16 @@ export default function Transactions() {
                 <Button variant="quiet" onClick={() => detail(row)}>
                   Detail
                 </Button>
-                <Button
-                  variant="quiet"
-                  permission="transaksi"
-                  access="initiate"
-                  onClick={() => edit(row)}
-                >
-                  Edit
-                </Button>
+                {!row.transfer && (
+                  <Button
+                    variant="quiet"
+                    permission="transaksi"
+                    access="initiate"
+                    onClick={() => edit(row)}
+                  >
+                    Edit
+                  </Button>
+                )}
               </div>
             ))}
           />

@@ -50,6 +50,9 @@ export const CFG = {
     transaksiBase: "/api/v1/transaksikeuangan",
     transaksiById: (id) =>
       `/api/v1/transaksikeuangan/${encodeURIComponent(id)}`,
+    transfer: "/api/v1/transfer",
+    budget: "/api/v1/budget",
+    budgetById: (id) => `/api/v1/budget/${encodeURIComponent(id)}`,
     integrationReplay: "/api/v1/integration",
     userList: "/api/v2/user",
     userById: (id) => `/api/v2/user/${encodeURIComponent(id)}`,

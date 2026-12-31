@@ -5,6 +5,7 @@ import { CFG } from "../services/config.js";
 import { Payload } from "../utils/payload.js";
 import { fmtDateTime, fmtMoney } from "../utils/format.js";
 import { useDelete } from "../hooks/useDelete.js";
+import { useTransfer } from "../hooks/useTransfer.js";
 import { useApp } from "../store/AppProvider.jsx";
 import {
   Button,
@@ -33,6 +34,7 @@ export default function Accounts() {
   const [query, setQuery] = useState("");
   const [onlyActive, setOnlyActive] = useState(false);
   const remove = useDelete("akun", "kantong", API.deleteAkun, refresh);
+  const transfer = useTransfer();
   async function edit(row) {
     if (!can("akun", "initiate")) return;
     try {
@@ -216,6 +218,11 @@ export default function Accounts() {
         >
           Buat kantong
         </Button>
+        {transfer && (
+          <Button icon="integrasi" onClick={transfer}>
+            Transfer
+          </Button>
+        )}
         <RefreshButton onClick={refresh} />
       </PageHeader>
       {accounts.data?.length > 0 && (

@@ -52,7 +52,9 @@ export function assertRequestPermission(method, rawPath, context) {
   let level = "initiate";
   if (/^\/api\/v1\/akunkeuangan(?:\/|$)/.test(path)) menu = "akun";
   else if (/^\/api\/v1\/category(?:\/|$)/.test(path)) menu = "kategori";
-  else if (/^\/api\/v1\/transaksikeuangan(?:\/|$)/.test(path))
+  else if (
+    /^\/api\/v1\/(?:transaksikeuangan|transfer|budget)(?:\/|$)/.test(path)
+  )
     menu = "transaksi";
   else if (replay) menu = "integrasi";
   else if (/^\/api\/v2\/user\/(?:create|update|delete)-user-role$/.test(path))

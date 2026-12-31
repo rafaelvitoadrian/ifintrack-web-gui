@@ -75,7 +75,7 @@ export function useTransactionPage(query, withCategories) {
 export function useOverview(date) {
   return useAccountResource(
     async (account, signal) => {
-      const [data, recent] = await Promise.all([
+      const [data, recent, budgets] = await Promise.all([
         orLocal(
           API.ringkasanTransaksi(account.id, date, { signal }),
           (rows, categories) => localOverview(rows, categories, date),
@@ -83,9 +83,22 @@ export function useOverview(date) {
           signal,
         ),
         API.pageTransaksi(account.id, { limit: 5 }, { signal }),
+        // Only an extra here: the page of its own reports what went wrong.
+        API.listBudgets(account.id, date, { signal }).catch(() => []),
       ]);
-      return { model: overviewModel(data), recent: recent.rows };
+      return { model: overviewModel(data), recent: recent.rows, budgets };
     },
+    [date],
+  );
+}
+
+/** Budgets of the account in the current week and month. */
+export function useBudgets() {
+  const date = today();
+  return useAccountResource(
+    async (account, signal) => ({
+      budgets: await API.listBudgets(account.id, date, { signal }),
+    }),
     [date],
   );
 }
