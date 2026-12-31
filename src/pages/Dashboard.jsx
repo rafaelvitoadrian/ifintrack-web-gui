@@ -1,69 +1,48 @@
 import React, { useState } from "react";
 import { useApp } from "../store/AppProvider.jsx";
 import { useOverview } from "../hooks/useAccountData.js";
+import { useStorage } from "../hooks/useStorage.js";
 import { useTransactionEditor } from "../hooks/useTransactionEditor.js";
 import { fmtMoney } from "../utils/format.js";
-import { buildOverview, dateKey } from "../utils/overview.js";
+import { dayText, monthText, rangeText, today } from "../utils/period.js";
 import {
   Button,
   DataTable,
+  Empty,
+  Money,
   Notice,
   Panel,
   RefreshButton,
   Resource,
 } from "../components/ui.jsx";
-import { DateInput } from "../components/DateInput.jsx";
 import { Icon } from "../components/Icon.jsx";
-import { CashflowChart, ExpenseDonut } from "../components/OverviewCharts.jsx";
+import {
+  CategoryBars,
+  LineChart,
+  expenseSeries,
+  incomeSeries,
+} from "../components/Charts.jsx";
 
 export default function Dashboard() {
-  const { account, accounts, session, go, selectAccount, refresh, canRoute } =
-    useApp();
-  const [days, setDays] = useState(30);
-  const [end, setEnd] = useState(dateKey(new Date()));
-  const resource = useOverview(end, days);
+  const { account, session, go, refresh, canRoute } = useApp();
+  const date = today();
+  const resource = useOverview(date);
   const edit = useTransactionEditor(resource);
   const { categoryError } = resource;
-  const { categories = [] } = resource.data || {};
-  const model = resource.data?.model ?? buildOverview([], [], end, days);
+  const { model, recent = [], categories = [] } = resource.data || {};
   const name = session.identity?.split("@")[0] || "teman";
-  const period = `${new Date(model.from + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" })} – ${new Date(end + "T12:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`;
-  const retention = model.income > 0 ? (model.net / model.income) * 100 : null;
-  const hasExpenseCorrections = model.categories.some((row) => row.amount < 0);
-  const biggest = model.categories.find((row) => row.amount > 0);
-  const metrics = [
-    {
-      label: "Saldo kantong",
-      value: account.saldo,
-      icon: "akun",
-      note: account.name,
-    },
-    {
-      label: "Total pemasukan",
-      value: model.income,
-      icon: "up",
-      note: `${model.incomeCount} transaksi`,
-    },
-    {
-      label: "Total pengeluaran",
-      value: model.expense,
-      icon: "expense",
-      note: `${model.expenseCount} transaksi`,
-    },
-    {
-      label: "Rata-rata pengeluaran",
-      value: model.expense / days,
-      icon: "report",
-      note: `Per hari selama ${days} hari`,
-    },
-  ];
   return (
     <div className="fin-overview">
       <header className="fin-welcome">
         <div className="fin-welcome-copy">
           <h1>Halo, {name}!</h1>
-          <p>{period}</p>
+          <p>
+            {new Date(date + "T12:00:00").toLocaleDateString("id-ID", {
+              dateStyle: "full",
+            })}
+          </p>
         </div>
+        <RefreshButton label="Perbarui beranda" onClick={refresh} />
         {canRoute("transaksi") && (
           <Button
             className="fin-record"
@@ -77,315 +56,317 @@ export default function Dashboard() {
             Catat transaksi
           </Button>
         )}
-        <div className="fin-date-control">
-          <div
-            className="view-options"
-            role="group"
-            aria-label="Rentang periode"
-          >
-            {[7, 30, 90].map((value) => (
-              <Button
-                key={value}
-                aria-pressed={days === value}
-                onClick={() => setDays(value)}
-              >
-                {value} Hari
-              </Button>
-            ))}
-          </div>
-          <DateInput
-            aria-label="Tanggal akhir periode"
-            value={end}
-            onChange={(event) => {
-              if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value))
-                setEnd(event.target.value);
-            }}
-          />
-          <RefreshButton label="Perbarui dashboard" onClick={refresh} />
-        </div>
       </header>
-      <Resource resource={resource}>
-        {categoryError && (
-          <Notice tone="warn">
-            Kategori gagal dimuat. Nama kategori dari transaksi tetap
-            ditampilkan.
-          </Notice>
-        )}
-        <div className="fin-metrics">
-          {metrics.map((metric) => (
-            <section className="fin-metric" key={metric.label}>
-              <div>
-                <h2>
-                  <Icon name={metric.icon} size={17} />
-                  {metric.label}
-                </h2>
-                <div
-                  className="fin-metric-value"
-                  role="group"
-                  aria-label={`${metric.label}: ${fmtMoney(metric.value)}`}
-                  tabIndex={0}
-                  title={fmtMoney(metric.value)}
-                >
-                  <strong className="money">{fmtMoney(metric.value)}</strong>
-                </div>
-                <small>{metric.note}</small>
-              </div>
-            </section>
+      <div className="fin-overview-grid">
+        <Wallets />
+        <div className="fin-overview-main">
+          <Resource resource={resource}>
+            {categoryError && (
+              <Notice tone="warn">
+                Kategori gagal dimuat. Nama kategori dari transaksi tetap
+                ditampilkan.
+              </Notice>
+            )}
+            {model && (
+              <>
+                <MonthReport model={model} account={account} />
+                <TopSpending model={model} />
+                <Recent rows={recent} categories={categories} />
+              </>
+            )}
+          </Resource>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Balance of every kantong together, and a shortcut to each of them. */
+function Wallets() {
+  const { account, accounts, go, selectAccount } = useApp();
+  const [hidden, setHidden] = useStorage("fintrack.hideBalance", false);
+  const rows = accounts.data || [];
+  const money = (value) => (hidden ? "Rp ••••••" : fmtMoney(value));
+  const total = rows.reduce((sum, row) => sum + Number(row.saldo || 0), 0);
+  return (
+    <section className="panel fin-balance" aria-label="Saldo dan kantong">
+      <div className="fin-balance-total">
+        <h2>Total saldo</h2>
+        <Button
+          icon={hidden ? "eye" : "eyeOff"}
+          variant="quiet"
+          aria-label={hidden ? "Tampilkan saldo" : "Sembunyikan saldo"}
+          aria-pressed={hidden}
+          onClick={() => setHidden(!hidden)}
+        />
+        <div
+          className="fin-balance-value"
+          role="group"
+          aria-label={`Total saldo: ${hidden ? "disembunyikan" : money(total)}`}
+          tabIndex={0}
+        >
+          <strong className="money">{money(total)}</strong>
+        </div>
+        <small>{rows.length} kantong</small>
+      </div>
+      <header className="panel-head">
+        <h2>Kantong saya</h2>
+        <Button
+          variant="quiet"
+          aria-label="Lihat semua kantong"
+          onClick={() => go("akun")}
+        >
+          Lihat semua
+        </Button>
+      </header>
+      <div className="fin-wallets">
+        {rows.slice(0, 4).map((row) => (
+          <button
+            key={row.id}
+            className="fin-wallet"
+            aria-pressed={Number(row.id) === Number(account.id)}
+            onClick={() => selectAccount(row.id)}
+          >
+            <span>
+              <strong>{row.name}</strong>
+              <small>{row.accountNumber || "Tanpa nomor"}</small>
+            </span>
+            <b className="money">{money(row.saldo)}</b>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** This month's running total against the average of the three months before. */
+function MonthReport({ model, account }) {
+  const { go } = useApp();
+  const [kind, setKind] = useState("expense");
+  const series = kind === "expense" ? expenseSeries : incomeSeries;
+  const gap = model[kind] - model.average[kind];
+  const until = `sampai tanggal ${+model.date.slice(8)}`;
+  return (
+    <Panel
+      title="Laporan bulan ini"
+      actions={
+        <Button variant="quiet" onClick={() => go("report")}>
+          Lihat laporan
+        </Button>
+      }
+    >
+      <p className="fin-panel-subtitle">
+        {account.name} · {monthText(model.date)}
+      </p>
+      <div
+        className="fin-month-totals"
+        role="group"
+        aria-label="Tren bulan ini"
+      >
+        {[expenseSeries, incomeSeries].map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            aria-pressed={kind === item.key}
+            onClick={() => setKind(item.key)}
+          >
+            <span>
+              <i style={{ background: item.color }} />
+              {item.label}
+            </span>
+            <strong className="money">{fmtMoney(model[item.key])}</strong>
+          </button>
+        ))}
+        <div>
+          <span>Selisih</span>
+          <strong className="money">{fmtMoney(model.net)}</strong>
+        </div>
+      </div>
+      {model.empty ? (
+        <Empty>
+          Tren muncul setelah ada transaksi bulan ini atau tiga bulan terakhir.
+        </Empty>
+      ) : (
+        <>
+          <p className="fin-month-gap">
+            {model.average[kind] > 0
+              ? gap === 0
+                ? `Sama dengan rata-rata 3 bulan ${until}.`
+                : `${fmtMoney(Math.abs(gap))} ${gap > 0 ? "di atas" : "di bawah"} rata-rata 3 bulan ${until}.`
+              : `Belum ada ${series.label.toLowerCase()} pada tiga bulan sebelumnya untuk dibandingkan.`}
+          </p>
+          <LineChart
+            label={`Tren ${series.label.toLowerCase()} bulan ini`}
+            rows={model.trend.map((row) => ({
+              ...row,
+              label: String(+row.date.slice(8)),
+              title: dayText(row.date),
+            }))}
+            series={[
+              {
+                key: `${kind}Average`,
+                label: "Rata-rata 3 bulan sebelumnya",
+                color: "var(--muted)",
+                dashed: true,
+              },
+              { ...series, label: `${series.label} bulan ini` },
+            ]}
+          />
+        </>
+      )}
+    </Panel>
+  );
+}
+
+const spans = { week: "Minggu", month: "Bulan" };
+
+/** Spending of the week or month against the same days before, and its categories. */
+function TopSpending({ model }) {
+  const { go } = useApp();
+  const [unit, setUnit] = useState("month");
+  const period = model[unit];
+  const change = period.change;
+  return (
+    <Panel
+      title="Pengeluaran teratas"
+      actions={
+        <div className="view-options" role="group" aria-label="Rentang waktu">
+          {Object.entries(spans).map(([key, label]) => (
+            <Button
+              key={key}
+              aria-pressed={unit === key}
+              onClick={() => setUnit(key)}
+            >
+              {label}
+            </Button>
           ))}
         </div>
-        <div className="fin-overview-grid">
-          <div className="fin-overview-main">
-            <div className="fin-chart-grid">
-              <Panel title="Ringkasan keuangan" className="fin-summary-panel">
-                <div className="fin-panel-subtitle">
-                  {model.count} transaksi dalam {days} hari
-                </div>
-                <CashflowChart rows={model.daily} />
-                <details className="fin-chart-data">
-                  <summary>Lihat data harian</summary>
-                  <DataTable
-                    rows={model.daily}
-                    rowKey={(row) => row.date}
-                    columns={[
-                      { key: "date", label: "Tanggal" },
-                      {
-                        key: "income",
-                        label: "Pemasukan",
-                        numeric: true,
-                        render: (row) => fmtMoney(row.income),
-                      },
-                      {
-                        key: "expense",
-                        label: "Pengeluaran",
-                        numeric: true,
-                        render: (row) => fmtMoney(row.expense),
-                      },
-                    ]}
-                  />
-                </details>
-              </Panel>
-              <Panel title="Pengeluaran per kategori">
-                <div className="fin-panel-subtitle">
-                  {account.name} · {days} hari
-                </div>
-                <ExpenseDonut
-                  key={`${days}:${end}`}
-                  rows={model.categories}
-                  total={model.expense}
-                />
-              </Panel>
-            </div>
-            <div className="fin-bottom-grid">
-              <Panel
-                title="Transaksi terbaru"
-                actions={
-                  <Button
-                    variant="quiet"
-                    aria-label="Lihat semua transaksi"
-                    onClick={() => go("transaksi")}
-                  >
-                    Lihat semua <Icon name="arrow" size={14} />
-                  </Button>
-                }
-              >
-                <DataTable
-                  rows={model.recent}
-                  columns={[
-                    {
-                      key: "transactionDate",
-                      label: "Tanggal",
-                      render: (row) =>
-                        new Date(
-                          String(row.transactionDate).slice(0, 10) +
-                            "T12:00:00",
-                        ).toLocaleDateString("id-ID", {
-                          day: "numeric",
-                          month: "short",
-                        }),
-                    },
-                    {
-                      key: "name",
-                      label: "Transaksi",
-                      render: (row) => (
-                        <button
-                          className="fin-transaction-name"
-                          onClick={() => go("transaksi", { detailId: row.id })}
-                        >
-                          <span
-                            className={`fin-mini-icon ${Number(row.jenis) === 1 ? "green" : "gold"}`}
-                          >
-                            <Icon
-                              name={Number(row.jenis) === 1 ? "up" : "kategori"}
-                              size={15}
-                            />
-                          </span>
-                          <span>
-                            <strong>{row.name || "Tanpa nama"}</strong>
-                            <small>
-                              {categories.find(
-                                (category) =>
-                                  Number(category.id) ===
-                                  Number(row.category?.id),
-                              )?.category_name ||
-                                row.category?.category_name ||
-                                "Tanpa kategori"}
-                            </small>
-                          </span>
-                        </button>
-                      ),
-                    },
-                    {
-                      key: "nominal",
-                      label: "Jumlah",
-                      numeric: true,
-                      render: (row) => (
-                        <span
-                          className={
-                            Number(row.jenis) === 1 ? "positive money" : "money"
-                          }
-                        >
-                          {Number(row.jenis) === 1 ? "+" : "−"}{" "}
-                          {fmtMoney(row.nominal)}
-                        </span>
-                      ),
-                    },
-                  ]}
-                />
-              </Panel>
-              <Panel
-                title="Kesehatan arus kas"
-                actions={<Icon name="shield" size={18} />}
-              >
-                <div className="fin-health">
-                  <div className="fin-health-value">
-                    <span
-                      className={`fin-icon-circle ${model.net >= 0 ? "green" : "orange"}`}
-                    >
-                      <Icon name="report" size={24} />
-                    </span>
-                    <div>
-                      <small>Selisih pemasukan dan pengeluaran</small>
-                      <strong
-                        className={`money ${model.net >= 0 ? "positive" : "negative"}`}
-                      >
-                        {fmtMoney(model.net)}
-                      </strong>
-                    </div>
-                  </div>
-                  {retention !== null ? (
-                    <>
-                      <div className="fin-health-caption">
-                        <span>
-                          {retention < 0
-                            ? "Defisit terhadap pemasukan"
-                            : "Pemasukan yang tersisa"}
-                        </span>
-                        <strong>
-                          {Math.abs(retention).toLocaleString("id-ID", {
-                            minimumFractionDigits: 1,
-                            maximumFractionDigits: 1,
-                          })}
-                          %
-                        </strong>
-                      </div>
-                      {retention >= 0 && retention <= 100 && (
-                        <progress
-                          aria-label="Persentase pemasukan tersisa"
-                          max="100"
-                          value={retention}
-                        />
-                      )}
-                      <p>
-                        {model.net >= 0
-                          ? "Pengeluaranmu masih dalam batas pemasukan."
-                          : "Pengeluaranmu melebihi pemasukan periode ini."}
-                      </p>
-                    </>
-                  ) : (
-                    <p>
-                      Catat pemasukan untuk melihat perbandingan arus kas
-                      periode ini.
-                    </p>
-                  )}
-                  <Button
-                    className="fin-health-link"
-                    onClick={() => go("report")}
-                  >
-                    Pelajari di laporan <Icon name="arrow" size={16} />
-                  </Button>
-                </div>
-              </Panel>
-            </div>
-            <div className="fin-period-note">
-              <Icon name="shield" size={14} />
-              <span>
-                Ringkasan {account.name} · {period} · {model.count} transaksi
-              </span>
-            </div>
-          </div>
-          <aside className="fin-right-rail" aria-label="Kantong dan insight">
-            <Panel
-              title="Kantong saya"
-              actions={
-                <Button
-                  variant="quiet"
-                  aria-label="Lihat semua kantong"
-                  onClick={() => go("akun")}
-                >
-                  Lihat semua <Icon name="arrow" size={13} />
-                </Button>
-              }
-            >
-              <div className="fin-wallets">
-                {(accounts.data || []).slice(0, 4).map((row, index) => (
-                  <button
-                    key={row.id}
-                    className="fin-wallet"
-                    aria-pressed={Number(row.id) === Number(account.id)}
-                    onClick={() => selectAccount(row.id)}
-                  >
-                    <span
-                      className={`fin-mini-icon ${["gold", "green", "orange", "blue"][index]}`}
-                    >
-                      <Icon name="akun" size={19} />
-                    </span>
-                    <span>
-                      <strong>{row.name}</strong>
-                      <small>{row.accountNumber || "Tanpa nomor"}</small>
-                    </span>
-                    <b className="money">{fmtMoney(row.saldo)}</b>
-                  </button>
-                ))}
-              </div>
-            </Panel>
-            <Panel
-              title="Insight untukmu"
-              actions={<Icon name="insight" size={18} />}
-            >
-              <div className="fin-insights">
-                <div className="fin-insight">
-                  <div>
-                    <strong>
-                      {hasExpenseCorrections
-                        ? "Koreksi pengeluaran"
-                        : biggest
-                          ? "Pengeluaran terbesar"
-                          : "Pengeluaran periode ini"}
-                    </strong>
-                    <p>
-                      {hasExpenseCorrections
-                        ? `Periode ini memuat koreksi nominal. Pengeluaran bersih ${fmtMoney(model.expense)}. Lihat rincian kategori untuk nilai lengkap.`
-                        : biggest
-                          ? `${biggest.name} sebesar ${fmtMoney(biggest.amount)} mencakup ${model.expense > 0 ? ((biggest.amount / model.expense) * 100).toFixed(0) : 0}% dari pengeluaran periode ini.`
-                          : "Belum ada pengeluaran yang tercatat. Pilih periode lain untuk membandingkan."}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Panel>
-          </aside>
+      }
+    >
+      <div className="fin-spending">
+        <div className="fin-compare">
+          <p>
+            {change === null
+              ? `Tidak ada pengeluaran pada hari yang sama ${spans[unit].toLowerCase()} lalu.`
+              : Math.round(change) === 0
+                ? `Sama dengan ${spans[unit].toLowerCase()} lalu.`
+                : `${Math.abs(change).toFixed(0)}% lebih ${change > 0 ? "tinggi" : "rendah"} dari ${spans[unit].toLowerCase()} lalu.`}
+          </p>
+          <CategoryBars
+            rows={[
+              {
+                name: `${spans[unit]} ini, ${rangeText(period.from, period.to)}`,
+                amount: period.expense,
+              },
+              {
+                name: `${spans[unit]} lalu, ${rangeText(period.previousFrom, period.previousTo)}`,
+                amount: period.previous,
+                tone: "past",
+              },
+            ]}
+          />
         </div>
-      </Resource>
-    </div>
+        <div className="fin-top">
+          <CategoryBars
+            rows={period.categories}
+            limit={5}
+            onSelect={(row) =>
+              go("report", {
+                section: "expense",
+                unit,
+                category: { id: row.id, name: row.name },
+              })
+            }
+          />
+          {period.categories.length > 0 && (
+            <Button
+              variant="quiet"
+              onClick={() => go("report", { section: "expense", unit })}
+            >
+              Lihat rincian pengeluaran
+            </Button>
+          )}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+const shortDate = (row) =>
+  row.transactionDate ? dayText(String(row.transactionDate).slice(0, 10)) : "";
+
+function Recent({ rows, categories }) {
+  const { go } = useApp();
+  const names = new Map(
+    categories.map((row) => [Number(row.id), row.category_name]),
+  );
+  return (
+    <Panel
+      title="Transaksi terbaru"
+      className="fin-recent"
+      actions={
+        <Button
+          variant="quiet"
+          aria-label="Lihat semua transaksi"
+          onClick={() => go("transaksi")}
+        >
+          Lihat semua
+        </Button>
+      }
+    >
+      {!rows.length ? (
+        <Empty>Transaksi yang Anda catat akan muncul di sini.</Empty>
+      ) : (
+        <DataTable
+          rows={rows}
+          columns={[
+            {
+              key: "name",
+              label: "Transaksi",
+              render: (row) => (
+                <button
+                  className="fin-transaction-name"
+                  onClick={() => go("transaksi", { detailId: row.id })}
+                >
+                  <span
+                    className={`fin-mini-icon ${Number(row.jenis) === 1 ? "green" : "gold"}`}
+                  >
+                    <Icon
+                      name={Number(row.jenis) === 1 ? "up" : "expense"}
+                      size={15}
+                    />
+                  </span>
+                  <span>
+                    <strong>{row.name || "Tanpa nama"}</strong>
+                    <small>
+                      {names.get(Number(row.category?.id)) ||
+                        row.category?.category_name ||
+                        "Tanpa kategori"}
+                      <span className="fin-recent-date">
+                        {" · "}
+                        {shortDate(row)}
+                      </span>
+                    </small>
+                  </span>
+                </button>
+              ),
+            },
+            {
+              key: "transactionDate",
+              label: "Tanggal",
+              render: shortDate,
+            },
+            {
+              key: "nominal",
+              label: "Jumlah",
+              numeric: true,
+              render: (row) => (
+                <Money value={row.nominal} direction={Number(row.jenis)} />
+              ),
+            },
+          ]}
+        />
+      )}
+    </Panel>
   );
 }

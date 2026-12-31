@@ -1,24 +1,4 @@
 /* Keep full monetary values reachable even when a narrow card cannot fit them. */
-.fin-metric > div {
-  flex: 1;
-}
-.fin-metric-value {
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  overscroll-behavior-inline: contain;
-}
-.fin-metric-value > .money {
-  width: max-content;
-  min-width: 100%;
-  margin-bottom: 2px;
-}
-.fin-metric-value:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: 3px;
-}
 
 /* Account names and account numbers distinguish tabs that share a route. */
 .fin-tabs .tab {

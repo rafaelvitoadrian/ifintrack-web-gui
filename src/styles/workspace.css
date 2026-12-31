@@ -463,19 +463,6 @@
   justify-content: space-between;
 }
 /* Reports, connection details and settings */
-.period-panel .toolbar {
-  border: none;
-  align-items: end;
-}
-.period-panel .toolbar > .field {
-  flex: 1;
-  max-width: 295px;
-}
-.period-description {
-  font-size: 14px;
-  color: var(--muted);
-  margin: 0 0 12px;
-}
 .workspace .metrics {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -494,10 +481,6 @@
 .workspace .metrics .metric + .metric {
   border-left: 1px solid var(--line);
 }
-.workspace .metrics .metric:nth-child(3) {
-  --muted: var(--text);
-  background: var(--nav-active);
-}
 .workspace .metric h2 {
   font-size: 14px;
   color: var(--text);
@@ -514,35 +497,11 @@
 .workspace .two-columns {
   align-items: start;
 }
-.category-bars .bar-track {
-  height: 8px;
-  border-radius: 12px;
-  overflow: hidden;
-  margin: 7px 0 4px;
-}
-.category-bars .category-bar > div:first-child {
-  font-size: 14px;
-  gap: 10px;
-  flex-wrap: wrap;
-  overflow-wrap: anywhere;
-}
-.workspace .category-bars {
-  padding: 14px 22px;
-  gap: 20px;
-}
-.category-bar small {
-  font-size: 12px;
-  color: var(--muted);
-}
-.report-data summary,
 .technical > summary {
   padding: 14px 22px;
   font-size: 14px;
   color: var(--accent);
   font-weight: 620;
-}
-.report-data {
-  border-top: 1px solid var(--line);
 }
 .technical {
   border: 1px solid var(--line);
@@ -859,6 +818,9 @@
   }
   .workspace .metrics .metric:nth-child(n + 3) {
     border-top: 1px solid var(--line);
+  }
+  .workspace .metrics .metric:nth-child(odd) {
+    border-left: 0;
   }
   .ledger-summary > div {
     padding-inline: 15px;
@@ -1201,19 +1163,6 @@
   color: var(--accent);
   min-height: 32px;
   font-size: 13px;
-}
-.fin-chart-data table {
-  table-layout: fixed;
-  min-width: 0;
-}
-.fin-chart-data :is(th, td) {
-  padding-inline: 5px;
-  font-size: 12px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.fin-chart-data :is(th, td):first-child {
-  width: 88px;
 }
 
 .pager {

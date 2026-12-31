@@ -376,26 +376,6 @@
 }
 
 /* Dashboard period */
-.fin-date-control > .view-options {
-  width: auto;
-}
-.fin-date-control > .icon-button {
-  flex: none;
-}
-@media (max-width: 640px) {
-  .fin-date-control {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .fin-date-control > .view-options {
-    flex: 1 0 100%;
-  }
-  .fin-date-control .date-control {
-    flex: 1;
-    max-width: none;
-    margin: 0;
-  }
-}
 
 .form-grid > .field:only-child {
   grid-column: 1 / -1;
@@ -403,8 +383,7 @@
 .workspace .panel > .panel-head + .panel-body {
   padding-top: 6px;
 }
-.fin-transaction-name,
-.terminal .fin-chart-data > summary {
+.fin-transaction-name {
   min-height: var(--control-compact);
 }
 .fin-sidebar nav > section > .button {
