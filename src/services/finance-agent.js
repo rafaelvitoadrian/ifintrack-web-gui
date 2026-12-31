@@ -45,7 +45,7 @@ export async function readAgentResponse(response) {
 
 export async function agentFetch(session, path, options = {}) {
   const timeout = AbortSignal.timeout(
-    options.body instanceof Blob ? 300000 : 30000,
+    options.timeout ?? (options.body instanceof Blob ? 300000 : 30000),
   );
   const signal = options.signal
     ? AbortSignal.any([options.signal, timeout])
@@ -71,6 +71,28 @@ export async function agentFetch(session, path, options = {}) {
     );
   }
   return readAgentResponse(response);
+}
+
+/** Whether this site has Tebby at all; the site's owner decides. */
+export const agentEnabled = () =>
+  globalThis.window?.__AKUN_RUNTIME__?.ai?.agentEnabled === true;
+
+/** Transactions Tebby reads in a sentence. Nothing is saved yet. */
+export async function readQuickEntry(session, body, signal) {
+  try {
+    return await agentFetch(session, "/quick-entry", {
+      method: "POST",
+      body: JSON.stringify(body),
+      signal,
+      // The model may need its time to think.
+      timeout: 120000,
+    });
+  } catch (error) {
+    if (error.status !== 404 || error.code !== "NOT_FOUND") throw error;
+    throw new Error(
+      "Server Tebby belum mendukung fitur ini. Perbarui server Tebby, atau catat manual.",
+    );
+  }
 }
 
 export function validateDocument(file) {

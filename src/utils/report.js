@@ -174,6 +174,7 @@ export function reportModel(data, today) {
     income: value(row.income),
     expense: value(row.expense),
     net: value(row.income) - value(row.expense),
+    balance: row.balance ?? null,
   }));
   const begun = Math.max(1, buckets.filter((row) => row.date <= today).length);
   const income = value(data.income);
@@ -186,6 +187,7 @@ export function reportModel(data, today) {
     net: value(data.net),
     opening: data.opening_balance ?? null,
     closing: data.closing_balance ?? null,
+    transfers: value(data.transfer_net),
     count: value(data.count),
     mismatched: value(data.mismatched),
     rows: {
@@ -198,13 +200,16 @@ export function reportModel(data, today) {
   };
 }
 
-/** Balance at the end of every bucket, counted back from the closing balance. */
+/**
+ * Balance at the end of every bucket. Servers that do not send it have no
+ * transfers either, so there it is counted back from the closing balance.
+ */
 export function balanceHistory(model) {
   let balance = value(model.closing);
   return [...model.buckets]
     .reverse()
     .map((row) => {
-      const point = { ...row, balance };
+      const point = { ...row, balance: value(row.balance ?? balance) };
       balance -= row.net;
       return point;
     })

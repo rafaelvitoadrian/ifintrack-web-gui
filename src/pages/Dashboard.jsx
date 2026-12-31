@@ -15,7 +15,9 @@ import {
   RefreshButton,
   Resource,
 } from "../components/ui.jsx";
+import { BudgetList } from "../components/BudgetList.jsx";
 import { Icon } from "../components/Icon.jsx";
+import { QuickEntryButton } from "../components/QuickEntry.jsx";
 import {
   CategoryBars,
   LineChart,
@@ -29,7 +31,12 @@ export default function Dashboard() {
   const resource = useOverview(date);
   const edit = useTransactionEditor(resource);
   const { categoryError } = resource;
-  const { model, recent = [], categories = [] } = resource.data || {};
+  const {
+    model,
+    recent = [],
+    budgets = [],
+    categories = [],
+  } = resource.data || {};
   const name = session.identity?.split("@")[0] || "teman";
   return (
     <div className="fin-overview">
@@ -43,9 +50,9 @@ export default function Dashboard() {
           </p>
         </div>
         <RefreshButton label="Perbarui beranda" onClick={refresh} />
+        <QuickEntryButton categories={categories} disabled={!resource.data} />
         {canRoute("transaksi") && (
           <Button
-            className="fin-record"
             icon="plus"
             permission="transaksi"
             access="initiate"
@@ -71,6 +78,7 @@ export default function Dashboard() {
               <>
                 <MonthReport model={model} account={account} />
                 <TopSpending model={model} />
+                {budgets.length > 0 && <BudgetSummary rows={budgets} />}
                 <Recent rows={recent} categories={categories} />
               </>
             )}
@@ -292,6 +300,31 @@ function TopSpending({ model }) {
   );
 }
 
+/** The budgets that are closest to their limit, or past it. */
+function BudgetSummary({ rows }) {
+  const { go } = useApp();
+  const used = (row) => row.spent / row.amount;
+  return (
+    <Panel
+      title="Anggaran"
+      actions={
+        <Button
+          variant="quiet"
+          aria-label="Lihat semua anggaran"
+          onClick={() => go("anggaran")}
+        >
+          Lihat semua
+        </Button>
+      }
+    >
+      <BudgetList
+        showPeriod
+        rows={[...rows].sort((a, b) => used(b) - used(a)).slice(0, 3)}
+      />
+    </Panel>
+  );
+}
+
 const shortDate = (row) =>
   row.transactionDate ? dayText(String(row.transactionDate).slice(0, 10)) : "";
 
@@ -329,17 +362,24 @@ function Recent({ rows, categories }) {
                   onClick={() => go("transaksi", { detailId: row.id })}
                 >
                   <span
-                    className={`fin-mini-icon ${Number(row.jenis) === 1 ? "green" : "gold"}`}
+                    className={`fin-mini-icon ${row.transfer || Number(row.jenis) === 1 ? "green" : "gold"}`}
                   >
                     <Icon
-                      name={Number(row.jenis) === 1 ? "up" : "expense"}
+                      name={
+                        row.transfer
+                          ? "integrasi"
+                          : Number(row.jenis) === 1
+                            ? "up"
+                            : "expense"
+                      }
                       size={15}
                     />
                   </span>
                   <span>
                     <strong>{row.name || "Tanpa nama"}</strong>
                     <small>
-                      {names.get(Number(row.category?.id)) ||
+                      {(row.transfer && "Antar kantong") ||
+                        names.get(Number(row.category?.id)) ||
                         row.category?.category_name ||
                         "Tanpa kategori"}
                       <span className="fin-recent-date">

@@ -162,6 +162,24 @@ test("balances per month are counted back from the closing balance", () => {
     balanceHistory(model).map((row) => row.balance),
     [100, 1000, 955],
   );
+  // A transfer changes the balance without being income or expense.
+  const moved = reportModel(
+    {
+      ...data,
+      closing_balance: 755,
+      transfer_net: -200,
+      buckets: data.buckets.map((row, index) => ({
+        ...row,
+        balance: [100, 800, 755][index],
+      })),
+    },
+    "2026-10-31",
+  );
+  assert.equal(moved.transfers, -200);
+  assert.deepEqual(
+    balanceHistory(moved).map((row) => row.balance),
+    [100, 800, 755],
+  );
 });
 
 test("periods follow the calendar and step to their neighbours", () => {

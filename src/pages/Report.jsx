@@ -262,7 +262,13 @@ function Summary({ model, onOpen }) {
             : [
                 { label: "Saldo awal", value: fmtMoney(model.opening) },
                 ...flow,
-                { label: "Saldo akhir", value: fmtMoney(model.closing) },
+                {
+                  label: "Saldo akhir",
+                  value: fmtMoney(model.closing),
+                  note:
+                    model.transfers !== 0 &&
+                    `${fmtMoney(Math.abs(model.transfers))} ${model.transfers > 0 ? "masuk dari" : "keluar ke"} kantong lain`,
+                },
               ]
         }
       />

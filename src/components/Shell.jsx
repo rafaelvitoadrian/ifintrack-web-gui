@@ -19,6 +19,7 @@ const primary = [
   "transaksi",
   "akun",
   "kategori",
+  "anggaran",
   "report",
   "dailyschedule",
 ];

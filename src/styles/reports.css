@@ -352,6 +352,88 @@
   white-space: nowrap;
 }
 
+/* Budgets */
+.budget-list {
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+}
+.budget-list > li {
+  --bar: var(--positive);
+  padding: 12px var(--inset);
+}
+.budget-list > li + li {
+  border-top: 1px solid var(--line);
+}
+.budget-list > .near {
+  --bar: var(--gold);
+}
+.budget-list > .over {
+  --bar: var(--negative);
+}
+.budget-head,
+.budget-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 16px;
+}
+.budget-head {
+  font-size: 14px;
+}
+.budget-head small {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.budget-list .bar-track > span {
+  background: var(--bar);
+}
+.budget-foot > p {
+  flex: 1 1 150px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.over > .budget-foot > p {
+  color: var(--negative);
+  font-weight: 600;
+}
+
+/* Transactions read by the AI, before they are saved */
+.quick-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.quick-rows > li {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.quick-rows fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.quick-rows .quick-name {
+  grid-column: 1 / -1;
+  padding-right: calc(var(--control) + 8px);
+}
+.quick-rows .icon-button {
+  position: absolute;
+  top: 22px;
+  right: 0;
+}
+.quick-total {
+  font-weight: 600;
+}
+
 /* Reports */
 .report-sections {
   margin-top: 0;
@@ -448,8 +530,8 @@
   .fin-welcome-copy {
     flex-basis: calc(100% - 60px);
   }
-  .fin-record {
-    width: 100%;
+  .fin-welcome > .button:not(.icon-button) {
+    flex: 1 1 auto;
   }
   .fin-recent-date {
     display: inline;

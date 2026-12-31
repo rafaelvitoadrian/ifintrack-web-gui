@@ -17,6 +17,7 @@ const labels = {
   jenis: "Jenis transaksi",
   category: "Kategori",
   akunKeuangan: "Kantong",
+  transfer: "Kantong pasangan",
   createdDate: "Tanggal dibuat",
   updatedDate: "Tanggal diperbarui",
   lastUpdateTime: "Terakhir diperbarui",
@@ -69,6 +70,7 @@ function formatValue(key, value) {
       value.name ||
       value.displayName ||
       value.accountNumber ||
+      value.account?.name ||
       (CFG.development ? JSON.stringify(value) : "—")
     );
   if (["name", "category_name", "description"].includes(key))
@@ -122,7 +124,9 @@ export function RecordDetails({ record = {}, hideIds = false }) {
         <div>
           <h3>{capitalizeFirst(title)}</h3>
           {record.description && <p>{capitalizeFirst(record.description)}</p>}
-          {record.jenis != null && <Direction value={record.jenis} />}
+          {record.jenis != null && (
+            <Direction value={record.jenis} transfer={record.transfer} />
+          )}
         </div>
         {amount != null && (
           <div className="record-amount">

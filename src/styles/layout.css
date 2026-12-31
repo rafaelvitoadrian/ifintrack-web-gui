@@ -38,6 +38,23 @@
 .page-head > .actions > .button.primary {
   order: 1;
 }
+/* More than one action needs a row of its own on a narrow screen. */
+@media (max-width: 767px) {
+  .page-head:has(> .actions > :nth-child(3)) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+  .page-head:has(> .actions > :nth-child(3)) > p {
+    grid-row: 2;
+    margin-top: -8px;
+  }
+  .page-head > .actions:has(> :nth-child(3)) {
+    flex-wrap: wrap;
+  }
+  .page-head > .actions:has(> :nth-child(3)) > .button:not(.icon-button) {
+    flex: 1 1 auto;
+  }
+}
 
 /* Rows of records */
 .account-list {
