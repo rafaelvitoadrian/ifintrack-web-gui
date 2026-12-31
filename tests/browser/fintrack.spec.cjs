@@ -278,7 +278,7 @@ test("invalid v2 credentials keep login open and focus password",async({page})=>
  expect(loginAttempts).toEqual(['/api/v1/user/loginv2']);expect(errors).toEqual([]);
 });
 
-test("dashboard filters real data, navigates details and preserves old preferences", async ({
+test("home compares spending, navigates details and preserves old preferences", async ({
   page,
 }) => {
   const { errors } = await fixture(page);
@@ -290,19 +290,25 @@ test("dashboard filters real data, navigates details and preserves old preferenc
   await expect(
     page.getByRole("heading", { name: "Halo, wita!" }),
   ).toBeVisible();
-  await expect(page.locator(".fin-metric").nth(1)).toContainText("12.450.000");
-  await expect(page.locator(".fin-donut-legend")).toContainText("Belanja");
+  const totals = page.getByRole("group", { name: "Tren bulan ini" });
+  await expect(totals).toContainText("Rp 12.450.000");
+  await expect(totals).toContainText("Rp 2.375.000");
+  const top = page
+    .locator(".panel")
+    .filter({ has: page.getByRole("heading", { name: "Pengeluaran teratas" }) });
+  await expect(top.locator("button.category-bar").first()).toContainText(
+    "Rp 1.280.000",
+  );
   await page.screenshot({
     path: path.join(screenshots, "dashboard-light.png"),
     fullPage: true,
   });
-  await page.getByRole("button", { name: "7 Hari", exact: true }).click();
-  await expect(page.locator(".fin-metric").nth(1)).toContainText("Rp 0");
+  await expect(top).toContainText("Bulan lalu, 1–18 Sep 2026");
+  await top.getByRole("button", { name: "Minggu", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "7 Hari", exact: true }),
+    top.getByRole("button", { name: "Minggu", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "90 Hari", exact: true }).click();
-  await expect(page.locator(".fin-period-note")).toContainText("29 transaksi");
+  await expect(top).toContainText("Minggu lalu, 5–11 Okt 2026");
   await page.getByRole("button", { name: "Mode gelap", exact: true }).click();
   await expect(page.locator(".terminal")).toHaveAttribute("data-theme", "dark");
   expect(
@@ -373,8 +379,8 @@ test("mobile menu traps focus, empty account updates charts, AI drawer opens", a
     fullPage: true,
   });
   const amount = page
-    .locator(".fin-bottom-grid")
-    .getByRole("cell", { name: "− Rp 320.000", exact: true })
+    .locator(".fin-recent")
+    .getByRole("cell", { name: "−Rp 320.000", exact: true })
     .first();
   const bounds = await amount.boundingBox();
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
@@ -387,9 +393,11 @@ test("mobile menu traps focus, empty account updates charts, AI drawer opens", a
     page.getByRole("button", { name: "Buka menu", exact: true }),
   ).toBeFocused();
   await page.getByRole("button", { name: /Tabungan AKN002/ }).click();
-  await expect(page.locator(".fin-metric").first()).toContainText("5.200.000");
   await expect(
-    page.getByText("Belum ada pengeluaran dalam periode ini.", { exact: true }),
+    page.getByRole("group", { name: "Tren bulan ini" }),
+  ).toContainText("Rp 0");
+  await expect(
+    page.getByText("Transaksi yang Anda catat akan muncul di sini."),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Buka asisten AI", exact: true })
@@ -409,7 +417,7 @@ test("loading failures can be retried and empty account state remains actionable
   await expect(page.getByRole("alert").first()).toBeVisible();
   state.retry();
   await page.getByRole("button", { name: "Coba lagi", exact: true }).click();
-  await expect(page.locator(".fin-metrics")).toBeVisible();
+  await expect(page.locator(".fin-balance")).toBeVisible();
   expect(state.errors).toEqual([]);
 });
 
@@ -462,7 +470,7 @@ test("all copied routes and independent tabs remain available", async ({
   const active = page.getByRole("tab", { selected: true });
   await active.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator(".fin-metrics")).toBeVisible();
+  await expect(page.locator(".fin-balance")).toBeVisible();
   await page.getByRole("button", { name: "Tutup tab Beranda" }).last().click();
   await expect(page.getByRole("tab")).toHaveCount(1);
   expect(errors).toEqual([]);
@@ -498,16 +506,18 @@ test("dashboard lets users inspect daily values and record without leaving the o
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { errors, writes } = await fixture(page);
-  const chart = page.getByRole("slider", { name: "Telusuri arus kas harian" });
+  const chart = page.getByRole("slider", {
+    name: "Telusuri tren pengeluaran bulan ini",
+  });
   await chart.focus();
   await chart.press("Home");
-  await expect(chart).toHaveAttribute("aria-valuetext", /19 Sep/);
+  await expect(chart).toHaveAttribute("aria-valuetext", /^1 Okt/);
   await chart.press("ArrowRight");
-  await expect(page.locator(".fin-plot-detail")).toContainText("20 Sep");
+  await expect(page.locator(".chart-reading")).toContainText("2 Okt");
   await chart.press("End");
-  await expect(chart).toHaveAttribute("aria-valuetext", /18 Okt.*320.000/);
+  await expect(chart).toHaveAttribute("aria-valuetext", /^31 Okt.*rata-rata/);
   await chart.press("Escape");
-  await expect(page.locator(".fin-plot-detail")).toHaveCount(0);
+  await expect(page.locator(".chart-reading")).toHaveCount(0);
   await page.getByRole("button", { name: "Catat transaksi", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Catat Transaksi" });
   await expect(dialog).toBeVisible();
@@ -520,19 +530,67 @@ test("dashboard lets users inspect daily values and record without leaving the o
   expect(errors).toEqual([]);
 });
 
+test("total balance can be hidden and stays hidden", async ({ page }) => {
+  const { errors } = await fixture(page);
+  const balance = page.getByRole("region", { name: "Saldo dan kantong" });
+  await expect(balance).toContainText("Rp 19.310.000");
+  await balance.getByRole("button", { name: "Sembunyikan saldo" }).click();
+  await expect(balance).not.toContainText(/\d\.\d{3}/);
+  await page.reload();
+  await expect(balance).toContainText("Rp ••••••");
+  await expect(balance).not.toContainText(/\d\.\d{3}/);
+  await balance.getByRole("button", { name: "Tampilkan saldo" }).click();
+  await expect(balance).toContainText("Rp 19.310.000");
+  expect(errors).toEqual([]);
+});
+
+test("reports step through periods and open a category from the home screen", async ({
+  page,
+}) => {
+  const { errors } = await fixture(page);
+  await page
+    .locator("button.category-bar")
+    .filter({ hasText: "Belanja" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Belanja", exact: true })).toBeVisible();
+  await expect(page.locator(".report-lead")).toContainText("Rp 1.280.000");
+  await expect(
+    page
+      .getByRole("table", { name: "Transaksi Belanja" })
+      .getByRole("button", { name: "Belanja mingguan" }),
+  ).toHaveCount(4);
+  const back = page.getByRole("button", { name: "Semua kategori" });
+  await expect(back).toBeFocused();
+  await back.click();
+  const sections = page.getByRole("group", { name: "Bagian laporan" });
+  await sections.getByRole("button", { name: "Ringkasan" }).click();
+  const metrics = page.locator(".metrics");
+  await expect(metrics).toContainText("12.450.000");
+  await expect(
+    page.getByRole("button", { name: "Bulan berikutnya" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Bulan sebelumnya" }).click();
+  await expect(page.getByRole("status").first()).toHaveText("September 2026");
+  await expect(metrics).not.toContainText("12.450.000");
+  await page.getByRole("button", { name: "Bulan ini", exact: true }).click();
+  await expect(metrics).toContainText("12.450.000");
+  await page
+    .getByLabel("Rentang", { exact: true })
+    .selectOption({ label: "Pilih tanggal" });
+  await expect(page.getByLabel("Dari tanggal").first()).toBeVisible();
+  await sections.getByRole("button", { name: "Tren" }).click();
+  await page.getByLabel("Yang dilihat").selectOption("net");
+  const chart = page.getByRole("slider", { name: "Telusuri tren selisih" });
+  await expect(chart).toHaveAttribute("aria-valuetext", /Oktober|Okt 2026/);
+  await page.getByLabel("Yang dilihat").selectOption("balance");
+  await expect(page.getByText("belum mengirim saldo")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("workspace filters update balances and report sections without changing accounts", async ({
   page,
 }) => {
   const { errors } = await fixture(page);
-  const category = page
-    .locator(".fin-donut-legend")
-    .getByRole("button", { name: /Belanja/ });
-  await category.focus();
-  await page.keyboard.press("Enter");
-  await expect(category).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".fin-donut-center")).toContainText("1.920.000");
-  await category.click();
-  await expect(page.locator(".fin-donut-center")).toContainText("3.655.000");
   await nav(page, "Transaksi").click();
   const rows = page.locator(".entry-list tbody tr");
   await expect(rows).toHaveCount(29);
@@ -544,11 +602,8 @@ test("workspace filters update balances and report sections without changing acc
   await page.getByRole("button", { name: "Hapus filter" }).click();
   await expect(page.locator(".ledger-summary")).toContainText("8.795.000");
   await nav(page, "Laporan & Analitik").click();
-  const month = page.getByRole("button", { name: "Bulan ini", exact: true });
-  await month.click();
-  await expect(month).toHaveAttribute("aria-pressed", "true");
   await page
-    .getByRole("group", { name: "Rincian laporan" })
+    .getByRole("group", { name: "Bagian laporan" })
     .getByRole("button", { name: "Transaksi" })
     .click();
   await expect(
@@ -789,6 +844,7 @@ test("the date picker shows all seven days on a narrow phone", async ({
   await fixture(page);
   await page.goto("/");
   await openPage(page, "report");
+  await page.getByLabel("Rentang", { exact: true }).selectOption("custom");
   await page.locator(".date-trigger").first().click();
   const picker = page.locator(".date-popover:popover-open");
   await expect(picker).toBeVisible();

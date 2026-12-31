@@ -939,6 +939,11 @@ const API = {
       ...opts,
       query: { ...range, idAkun },
     }).then((r) => r.data?.data),
+  ringkasanTransaksi: (idAkun, date, opts) =>
+    get(CFG.paths.transaksiOverview, {
+      ...opts,
+      query: { idAkun, date_to: date },
+    }).then((r) => r.data?.data),
   getTransaksi: (idAkun, idTk, opts) =>
     get(
       CFG.paths.transaksiDetail,

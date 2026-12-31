@@ -82,17 +82,17 @@ async function setup(page) {
     });
   });
   await page.goto("/");
-  await expect(page.locator(".fin-metrics")).toBeVisible();
+  await expect(page.locator(".fin-balance")).toBeVisible();
   return errors;
 }
 
 test("large monetary values can be reached by keyboard without escaping mobile cards", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 360, height: 844 });
+  await page.setViewportSize({ width: 320, height: 844 });
   const errors = await setup(page);
   const value = page.getByRole("group", {
-    name: /Saldo kantong:.*1\.234\.567\.890\.123/,
+    name: /Total saldo:.*1\.234\.572\.890\.123/,
   });
   await expect(value).toBeVisible();
   const dimensions = await value.evaluate((element) => ({
@@ -101,7 +101,7 @@ test("large monetary values can be reached by keyboard without escaping mobile c
     right: element.getBoundingClientRect().right,
   }));
   expect(dimensions.content).toBeGreaterThan(dimensions.width);
-  expect(dimensions.right).toBeLessThanOrEqual(360);
+  expect(dimensions.right).toBeLessThanOrEqual(320);
   await value.focus();
   await page.keyboard.press("ArrowRight");
   await expect
@@ -119,13 +119,10 @@ test("signed corrections do not claim impossible shares and account tabs remain 
   page,
 }) => {
   const errors = await setup(page);
-  await expect(
-    page.getByText("Koreksi pengeluaran", { exact: true }),
-  ).toBeVisible();
-  await expect(page.locator(".fin-insights")).toContainText(
-    "Pengeluaran bersih",
+  await expect(page.locator(".fin-top")).toContainText(
+    "1 transaksi · termasuk koreksi",
   );
-  await expect(page.locator(".fin-insights")).not.toContainText("167%");
+  await expect(page.locator(".fin-top")).not.toContainText("%");
   const first = page.getByRole("tab", {
     name: "Beranda · Tabungan Keluarga · AKN001",
     exact: true,
@@ -138,7 +135,9 @@ test("signed corrections do not claim impossible shares and account tabs remain 
   await expect(second.locator("small")).toBeVisible();
   await second.click();
   await expect(second).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".fin-metric").first()).toContainText("5.000.000");
+  await expect(
+    page.locator('.fin-wallet[aria-pressed="true"]'),
+  ).toContainText("5.000.000");
   await second.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(first).toHaveAttribute("aria-selected", "true");

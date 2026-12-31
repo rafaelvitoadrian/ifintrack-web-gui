@@ -1,90 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { overviewModel } from "../src/utils/overview.js";
 import {
-  buildOverview,
-  dateKey,
-  dayKeys,
-  reportOverview,
-} from "../src/utils/overview.js";
-import { lastYearFrom, reportModel, summarize } from "../src/utils/report.js";
+  balanceHistory,
+  localOverview,
+  localReport,
+  reportModel,
+} from "../src/utils/report.js";
+import { dateKey, periodOf, shiftPeriod } from "../src/utils/period.js";
 import { pageLocally } from "../src/utils/transactions.js";
-
-test("a seven-day window is inclusive across months and follows transaction direction", () => {
-  const model = buildOverview(
-    [
-      { id: 1, transactionDate: "2026-09-24T23:59:59", nominal: 999, jenis: 2 },
-      {
-        id: 2,
-        transactionDate: "2026-09-25T00:00:00",
-        nominal: 100,
-        jenis: 1,
-        category: { id: 1, category_type: 2 },
-      },
-      {
-        id: 3,
-        transactionDate: "2026-10-01T23:59:59",
-        nominal: 40,
-        jenis: 2,
-        category: { id: 2 },
-      },
-      { id: 4, transactionDate: "2026-10-02T00:00:00", nominal: 999, jenis: 2 },
-      { id: 5, transactionDate: "invalid", nominal: 100, jenis: 1 },
-    ],
-    [
-      { id: 1, category_name: "Gaji" },
-      { id: 2, category_name: "Belanja" },
-    ],
-    "2026-10-01",
-    7,
-  );
-  assert.equal(model.from, "2026-09-25");
-  assert.equal(model.daily.length, 7);
-  assert.equal(model.income, 100);
-  assert.equal(model.expense, 40);
-  assert.equal(model.net, 60);
-  assert.equal(model.daily[0].income, 100);
-  assert.equal(model.daily.at(-1).expense, 40);
-  assert.equal(model.categories[0].name, "Belanja");
-  assert.deepEqual(
-    model.recent.map((row) => row.id),
-    [3, 2],
-  );
-});
-
-test("empty periods keep a complete date axis and duplicate category names stay distinct", () => {
-  assert.equal(dateKey(new Date(2026, 9, 1, 0, 0)), "2026-10-01");
-  const empty = buildOverview([], [], "2026-03-01", 7);
-  assert.equal(empty.from, "2026-02-23");
-  assert.equal(empty.net, 0);
-  assert.equal(empty.daily.length, 7);
-  const model = buildOverview(
-    [
-      {
-        transactionDate: "2026-10-01",
-        jenis: 2,
-        nominal: 10,
-        category: { id: 1 },
-      },
-      {
-        transactionDate: "2026-10-01",
-        jenis: 2,
-        nominal: 20,
-        category: { id: 2 },
-      },
-      { transactionDate: "2026-10-01", jenis: 7, nominal: 99 },
-      { transactionDate: "2026-10-01", jenis: 1, nominal: "NaN" },
-    ],
-    [
-      { id: 1, category_name: "Sama" },
-      { id: 2, category_name: "Sama" },
-    ],
-    "2026-10-01",
-    7,
-  );
-  assert.equal(model.count, 2);
-  assert.equal(model.categories.length, 2);
-  assert.equal(model.expense, 30);
-});
 
 const categories = [
   { id: 1, category_name: "Gaji", category_type: 1 },
@@ -116,98 +40,148 @@ const transactions = [
     category: null,
   },
 ];
-/** What GET /transaksikeuangan/report answers for the rows above. */
-const report = {
-  date_from: "2026-09-25",
-  date_to: "2026-10-01",
-  days: 7,
-  count: 3,
-  income: 900,
-  expense: 45,
-  net: 855,
-  mismatched: 0,
-  undated: 0,
-  invalid: 0,
-  interval: "day",
-  categories: [
-    {
-      category_id: 1,
-      category_name: "Gaji",
-      category_type: 1,
-      amount: 900,
-      count: 1,
-    },
-    {
-      category_id: 2,
-      category_name: "Belanja",
-      category_type: 2,
-      amount: 40,
-      count: 1,
-    },
-    {
-      category_id: null,
-      category_name: null,
-      category_type: 2,
-      amount: 5,
-      count: 1,
-    },
-  ],
-  buckets: dayKeys("2026-10-01", 7).map((date) => ({
-    date,
-    income: date === "2026-09-25" ? 900 : 0,
-    expense: date === "2026-10-01" ? 45 : 0,
-  })),
-};
+const spent = (date, nominal, id = 2) => ({
+  transactionDate: `${date}T12:00:00`,
+  nominal,
+  jenis: 2,
+  category: { id },
+});
+const home = (rows, date) =>
+  overviewModel(localOverview(rows, categories, date));
 
-test("the dashboard shows the same numbers from the report endpoint as from every row", () => {
-  const local = buildOverview(transactions, categories, "2026-10-01", 7);
-  const server = reportOverview(
-    report,
-    report.buckets,
-    local.recent,
-    dayKeys("2026-10-01", 7),
+test("the month's trend runs up to today next to the average of three months", () => {
+  const model = home(
+    [
+      spent("2026-07-02", 30),
+      spent("2026-08-31", 60),
+      spent("2026-09-01", 90),
+      spent("2026-10-01", 40),
+      spent("2026-10-03", 5),
+      spent("2026-10-09", 999),
+      { ...spent("2026-10-02", 100), jenis: 1, category: { id: 1 } },
+      { ...spent("2026-10-02", "NaN") },
+      { ...spent("2026-10-02", 7), transactionDate: "invalid" },
+    ],
+    "2026-10-03",
   );
-  const strip = (model) => ({
-    ...model,
-    categories: model.categories.map(({ name, amount }) => ({ name, amount })),
-  });
-  assert.deepEqual(strip(server), strip(local));
+  assert.deepEqual([model.income, model.expense, model.net], [100, 45, 55]);
+  assert.equal(model.trend.length, 31);
+  assert.deepEqual(
+    model.trend.slice(0, 4).map((row) => row.expense),
+    [40, 40, 45, null],
+  );
+  // July's 2nd and September's 1st have passed by day 3, August's 31st has not.
+  assert.equal(model.average.expense, 40);
+  assert.equal(model.trend.at(-1).expenseAverage, 60);
+  assert.equal(home([], "2026-10-03").empty, true);
 });
 
-test("the report page shows the same numbers from the report endpoint as from every row", () => {
-  const range = { from: "2026-09-01", to: "2026-10-31" };
-  const local = summarize({ id: 1 }, transactions, categories, range);
-  const server = reportModel({ id: 1 }, report, report.buckets, range);
-  for (const key of [
-    "income",
-    "expense",
-    "net",
-    "avgMonthlyExpense",
-    "categoryTypeMismatches",
-    "firstDate",
-    "lastDate",
-  ])
-    assert.equal(server[key], local[key], key);
-  for (const key of ["incomeCategoryRows", "expenseCategoryRows"])
-    for (const [index, row] of local[key].entries())
-      for (const field of [
-        "id",
-        "name",
-        "amount",
-        "count",
-        "share",
-        "unclassified",
-      ])
-        assert.equal(server[key][index][field], row[field], `${key} ${field}`);
-  assert.deepEqual(
-    server.months,
-    local.months.map(({ month, income, expense }) => ({
-      month,
-      income,
-      expense,
-    })),
+test("the last day of a short month includes what longer months spent after it", () => {
+  const model = home([spent("2026-01-31", 90)], "2026-02-10");
+  assert.equal(model.trend.length, 28);
+  assert.equal(model.trend.at(-1).expenseAverage, 30);
+});
+
+test("spending is compared with the same days of the week or month before", () => {
+  // 1 October 2026 is a Thursday.
+  const model = home(
+    [
+      spent("2026-10-01", 30),
+      spent("2026-09-28", 20),
+      spent("2026-09-24", 40),
+      spent("2026-09-25", 999),
+      spent("2026-09-01", 10, 3),
+    ],
+    "2026-10-01",
   );
-  assert.equal(lastYearFrom("2026-10-31"), "2025-11-01");
+  assert.deepEqual(
+    [model.week.from, model.week.previousFrom, model.week.previousTo],
+    ["2026-09-28", "2026-09-21", "2026-09-24"],
+  );
+  assert.deepEqual([model.week.expense, model.week.previous], [50, 40]);
+  assert.equal(model.week.change, 25);
+  assert.deepEqual([model.month.expense, model.month.previous], [30, 10]);
+  assert.equal(home([spent("2026-10-01", 1)], "2026-10-01").week.change, null);
+  assert.equal(home([], "2026-03-31").month.previousTo, "2026-02-28");
+});
+
+test("categories keep their identity and rank by amount", () => {
+  const rows = [spent("2026-10-01", 10, 2), spent("2026-10-01", 30, 4)];
+  const model = overviewModel(
+    localOverview(
+      rows,
+      [...categories, { id: 4, category_name: "Belanja", category_type: 2 }],
+      "2026-10-01",
+    ),
+  );
+  assert.deepEqual(
+    model.month.categories.map(({ id, name, share }) => [id, name, share]),
+    [
+      [4, "Belanja", 75],
+      [2, "Belanja", 25],
+    ],
+  );
+});
+
+test("a report counts one period by category direction, with averages so far", () => {
+  const range = { from: "2026-10-01", to: "2026-10-31" };
+  const rows = [
+    ...transactions,
+    { ...spent("2026-10-02", 100), jenis: 1 }, // recorded against its category
+  ];
+  const model = reportModel(localReport(rows, categories, range), "2026-10-05");
+  assert.deepEqual([model.income, model.expense, model.count], [0, 145, 3]);
+  assert.equal(model.mismatched, 1);
+  assert.equal(model.buckets.length, 31);
+  assert.equal(model.average.expense, 29);
+  assert.deepEqual(
+    model.rows.expense.map((row) => [row.name, row.amount, row.count]),
+    [
+      ["Belanja", 140, 2],
+      ["Tanpa kategori", 5, 1],
+    ],
+  );
+  assert.equal(model.closing, null);
+  const one = localReport(rows, categories, { ...range, category: 2 });
+  assert.equal(one.expense, 140);
+  const year = localReport(rows, categories, periodOf("year", "2026-10-05"));
+  assert.equal(year.interval, "month");
+  assert.equal(year.buckets[8].income, 900);
+});
+
+test("balances per month are counted back from the closing balance", () => {
+  const data = localReport(transactions, categories, {
+    from: "2026-08-01",
+    to: "2026-10-31",
+  });
+  const model = reportModel(
+    { ...data, opening_balance: 100, closing_balance: 955 },
+    "2026-10-31",
+  );
+  assert.deepEqual(
+    balanceHistory(model).map((row) => row.balance),
+    [100, 1000, 955],
+  );
+});
+
+test("periods follow the calendar and step to their neighbours", () => {
+  assert.equal(dateKey(new Date(2026, 9, 1, 0, 0)), "2026-10-01");
+  const range = (unit, date) => {
+    const { from, to } = periodOf(unit, date);
+    return [from, to];
+  };
+  assert.deepEqual(range("week", "2026-10-04"), ["2026-09-28", "2026-10-04"]);
+  assert.deepEqual(range("month", "2028-02-10"), ["2028-02-01", "2028-02-29"]);
+  assert.deepEqual(range("quarter", "2026-11-30"), [
+    "2026-10-01",
+    "2026-12-31",
+  ]);
+  const back = shiftPeriod("month", "2026-03-31", -1);
+  assert.equal(periodOf("month", back).from, "2026-02-01");
+  assert.equal(
+    periodOf("quarter", shiftPeriod("quarter", "2026-01-15", -1)).from,
+    "2025-10-01",
+  );
 });
 
 test("a server without pagination is filtered, ordered and paged in the browser", () => {

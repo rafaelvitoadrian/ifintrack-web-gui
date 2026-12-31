@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { Payload } from "../src/utils/payload.js";
-import { summarize, effectiveCategoryType } from "../src/utils/report.js";
+import { localReport, effectiveCategoryType } from "../src/utils/report.js";
 import { transactionPayload } from "../src/utils/transactions.js";
 import {
   initialTabs,
@@ -89,16 +89,13 @@ test("report honors category type, fallback, duplicate category names and inclus
     },
     { id: 3, jenis: 1, nominal: 300, category: null, transactionDate: null },
   ];
-  const model = summarize({}, rows, categories, {
+  const model = localReport(rows, categories, {
     from: "2026-01-01",
     to: "2026-03-31",
   });
-  assert.equal(model.income, 300);
+  assert.equal(model.income, 0);
   assert.equal(model.expense, 150);
-  assert.equal(model.categoryTypeMismatches, 1);
-  assert.equal(model.avgMonthlyExpense, 50);
-  assert.equal(model.expenseCategoryRows.length, 2);
-  assert.equal(model.incomeCategoryRows[0].unclassified, true);
+  assert.equal(model.mismatched, 1);
   assert.equal(
     effectiveCategoryType(
       rows[0],

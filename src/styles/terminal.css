@@ -525,55 +525,6 @@ summary {
   .user-account-footer { align-items: stretch; }
   .user-account-footer .form-actions { width: 100%; flex-wrap: wrap; }
 }
-.chart {
-  padding: 18px 16px 12px;
-}
-.chart svg {
-  width: 100%;
-  min-height: 190px;
-}
-.chart svg text {
-  fill: var(--muted);
-  font: 10px var(--mono);
-}
-.chart-grid {
-  stroke: var(--line);
-  stroke-width: 1;
-  stroke-dasharray: 3 5;
-}
-.chart .expense polyline {
-  stroke-dasharray: 5 3;
-}
-.chart-legend {
-  display: flex;
-  justify-content: center;
-  gap: 24px;
-  font-size: 12px;
-}
-.category-bars {
-  padding: 18px;
-  display: grid;
-  gap: 18px;
-  max-height: 350px;
-  overflow: auto;
-}
-.category-bar > div:first-child {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 7px;
-  font-size: 12px;
-}
-.bar-track {
-  height: 4px;
-  background: var(--line);
-  margin-bottom: 4px;
-}
-.bar-track > span {
-  display: block;
-  height: 100%;
-  background: currentColor;
-}
 .shell {
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);

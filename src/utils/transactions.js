@@ -23,6 +23,8 @@ export function pageLocally(rows, query = {}) {
     .filter(
       (row) =>
         (!jenis || String(row.jenis) === String(jenis)) &&
+        (!query.category_id ||
+          Number(row.category?.id) === Number(query.category_id)) &&
         (!query.date_from || (day(row) && day(row) >= query.date_from)) &&
         (!query.date_to || (day(row) && day(row) <= query.date_to)) &&
         [

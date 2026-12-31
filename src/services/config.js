@@ -45,6 +45,7 @@ export const CFG = {
     categoryById: (id) => `/api/v1/category/${encodeURIComponent(id)}`,
     transaksiList: "/api/v1/transaksikeuangan/lists",
     transaksiReport: "/api/v1/transaksikeuangan/report",
+    transaksiOverview: "/api/v1/transaksikeuangan/overview",
     transaksiDetail: "/api/v1/transaksikeuangan/detail",
     transaksiBase: "/api/v1/transaksikeuangan",
     transaksiById: (id) =>
