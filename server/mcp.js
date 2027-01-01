@@ -83,6 +83,7 @@ function validate(name, args) {
       typeof value === "number" &&
       (!Number.isFinite(value) ||
         value < (rule.minimum ?? -Infinity) ||
+        value <= (rule.exclusiveMinimum ?? -Infinity) ||
         value > (rule.maximum ?? Infinity))
     )
       fail(`Nilai ${key} di luar batas.`);
@@ -373,6 +374,7 @@ async function prepare(context, name, input, expiresAt = Date.now() + TTL) {
       categoryId: fresh.category?.id ?? null,
       ...args,
     };
+    if (!(Number(values.amount) > 0)) fail("Nominal harus lebih besar dari 0.");
     let category = null;
     if (values.categoryId != null) {
       category = (await categories(context, args.accountId)).find(

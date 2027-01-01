@@ -15,7 +15,7 @@ const date = {
 const transaction = {
   name: text,
   description,
-  amount: { type: "number", minimum: 0 },
+  amount: { type: "number", exclusiveMinimum: 0 },
   type,
   date,
   categoryId: { anyOf: [id, { type: "null" }] },

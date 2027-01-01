@@ -5,6 +5,8 @@ export function entryDate(day, now = new Date()) {
   return day === dateKey(now) ? now : `${day}T12:00:00`;
 }
 export function transactionPayload(values, accountId, record) {
+  if (!(Number(values.nominal) > 0))
+    throw new Error("Nominal harus lebih besar dari 0.");
   const payload = {
     name: values.name.trim(),
     description: values.description?.trim() || null,

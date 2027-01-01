@@ -208,6 +208,37 @@ export async function handleRequest(request, env, assets) {
   return new Response(response.body, { status: response.status, headers: protect(new Headers(response.headers), { api: true }) });
 }
 
+/** Transaction writes whose amount the gateway checks before the backend sees them. */
+const transactionWrite = /^\/api\/v1\/transaksikeuangan\/?$/i;
+
+/** The body to forward, or the answer to give when the amount is not positive. */
+async function checkedTransaction(request) {
+  const reader = request.body?.getReader();
+  const chunks = []; let size = 0;
+  if (reader) while (true) {
+    const next = await reader.read(); if (next.done) break;
+    size += next.value.byteLength;
+    if (size > 65536) { await reader.cancel(); return { refused: json({ error: 'Permintaan transaksi terlalu besar.' }, 413) }; }
+    chunks.push(Buffer.from(next.value));
+  }
+  const body = Buffer.concat(chunks);
+  let nominal;
+  try { nominal = JSON.parse(body.toString()).nominal; } catch { /* Refused below. */ }
+  if (!(Number(nominal) > 0)) return { refused: json({ error: 'Nominal harus lebih besar dari 0.' }, 400) };
+  return { body };
+}
+
+/** Tell our own backend who is really calling, so it can limit logins per visitor. */
+function identifyClient(headers, target, env) {
+  const ip = headers.get('CF-Connecting-IP');
+  // Never pass on what the browser itself put in these headers.
+  headers.delete('x-akun-client-ip');
+  headers.delete('x-akun-gateway-secret');
+  if (!env.AKUN_GATEWAY_SECRET || !ip || target !== targetUrl(defaultApi(env.AKUN_API_HOST))) return;
+  headers.set('x-akun-client-ip', ip);
+  headers.set('x-akun-gateway-secret', env.AKUN_GATEWAY_SECRET);
+}
+
 async function route(request, env, assets) {
   const url = new URL(request.url);
   if (url.pathname.startsWith('/__akun/agent/')) return agentRequest(request, url, env);
@@ -224,10 +255,18 @@ async function route(request, env, assets) {
     // Ngrok free tunnels show an interstitial HTML warning unless this header
     // is present. The backend contract expects JSON, so bypass that page.
     for (const [key, value] of Object.entries(backendHeaders.ngrokHeaders(target))) headers.set(key, value);
+    identifyClient(headers, target, env);
+    const path = url.pathname.slice('/__akun'.length);
+    let body = ['GET', 'HEAD'].includes(request.method) ? undefined : request.body;
+    if (['POST', 'PUT'].includes(request.method) && transactionWrite.test(path)) {
+      const checked = await checkedTransaction(request);
+      if (checked.refused) return checked.refused;
+      body = checked.body;
+    }
     try {
-      const upstream = await fetch(target + url.pathname.slice('/__akun'.length) + url.search, {
+      const upstream = await fetch(target + path + url.search, {
         method: request.method, headers,
-        body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
+        body,
         redirect: 'manual', signal: AbortSignal.timeout(240000),
       });
       const responseHeaders = new Headers(upstream.headers);
