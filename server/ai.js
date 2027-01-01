@@ -942,6 +942,8 @@ async function handleChat(req, res, url, ctx) {
     : [];
 
   if (!target) return sendJson(res, 400, { error: 'Parameter target (host backend) kosong.' });
+  // The backend decides who may use the AI key, so only a trusted one may be asked.
+  if (ctx.targetAllowed && !ctx.targetAllowed(target)) return sendJson(res, 403, { error: 'Server ini tidak diizinkan.' });
   if (!token) return sendJson(res, 401, { error: 'Token login tidak dikirim. Login ulang dulu.' });
   if (!question) return sendJson(res, 400, { error: 'Pertanyaan kosong.' });
   if (question.length > MAX_QUESTION_CHARS) {

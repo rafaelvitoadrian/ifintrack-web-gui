@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [akunRuntime(env.AKUN_MASTRA_ENABLED === "true"), tailwindcss()],
     server: {
-      host: "0.0.0.0",
+      host: "127.0.0.1",
       port: 5186,
       proxy: {
         "/__akun/agent": {

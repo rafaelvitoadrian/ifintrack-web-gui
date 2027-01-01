@@ -4,6 +4,7 @@ import { Buffer } from "node:buffer";
 import ai from "../server/ai.js";
 import mcp from "../server/mcp.js";
 import backendHeaders from "../server/backend-headers.js";
+import security from "../server/security-headers.js";
 
 const json = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -193,22 +194,21 @@ async function agentRequest(request, url, env) {
   } catch { return json({ error: 'Asisten belum dapat dihubungi. Gunakan chat lama.' }, 502); }
 }
 
-/** Browser protection for every page and file; `nonce` allows only our own inline scripts. */
-function protect(headers, nonce) {
+/** Browser protection for every page, file and proxied answer. */
+function protect(headers, options) {
   headers.delete('Access-Control-Allow-Origin');
-  headers.set('X-Content-Type-Options', 'nosniff');
-  headers.set('X-Frame-Options', 'DENY');
-  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  headers.set('Strict-Transport-Security', 'max-age=31536000');
-  if (nonce) headers.set('Content-Security-Policy', [
-    "default-src 'self'", `script-src 'self' 'nonce-${nonce}'`, "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:", "font-src 'self' data:", "connect-src 'self'",
-    "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
-  ].join('; '));
+  for (const [key, value] of Object.entries(security.securityHeaders(options))) headers.set(key, value);
   return headers;
 }
 
 export async function handleRequest(request, env, assets) {
+  const response = await route(request, env, assets);
+  if (!new URL(request.url).pathname.startsWith('/__')) return response;
+  // Whatever a backend answers, the browser must not run it as a page of this site.
+  return new Response(response.body, { status: response.status, headers: protect(new Headers(response.headers), { api: true }) });
+}
+
+async function route(request, env, assets) {
   const url = new URL(request.url);
   if (url.pathname.startsWith('/__akun/agent/')) return agentRequest(request, url, env);
   if (url.pathname === '/__ping') return json({ ui: 'up', mode: 'proxy' });
@@ -244,9 +244,8 @@ export async function handleRequest(request, env, assets) {
   const runtime = { mode: 'proxy', appMode: env.AKUN_APP_MODE === 'development' ? 'development' : 'production', proxyPrefix: '/__akun', proxyTargetHeader: 'x-akun-target', defaultHost: defaultApi(env.AKUN_API_HOST), allowedHosts: allowedHosts(env), dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || '', ai: { enabled: aiConfig(env).enabled, prefix: '/__akun/ai', agentEnabled: agentReady(env) } };
   const nonce = crypto.randomUUID();
   const script = '<script>window.__AKUN_RUNTIME__=' + JSON.stringify(runtime).replaceAll('<', '\\u003c') + ';</script>';
-  const html = (await response.text()).replace('<!--AKUN_RUNTIME-->', script)
-    .replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`);
-  const headers = protect(new Headers(response.headers), nonce);
+  const html = security.nonceScripts((await response.text()).replace('<!--AKUN_RUNTIME-->', script), nonce);
+  const headers = protect(new Headers(response.headers), { nonce });
   headers.delete('Content-Length');
   headers.delete('ETag');
   headers.set('Cache-Control', 'no-store');
