@@ -4,7 +4,6 @@ import { API } from "../src/services/api.js";
 import {
   installPermissionPolicy,
   assertRequestPermission,
-  assertToolPermission,
 } from "../src/services/authorization.js";
 import {
   menuFunctions,
@@ -106,15 +105,12 @@ test("request policy applies the resource grant and requires Approve for forced 
       { code: "FRONTEND_PERMISSION_DENIED" },
     );
     assert.doesNotThrow(() => assertRequestPermission("PUT", "/api/v2/user", {}));
-    assert.throws(() => assertToolPermission("create_account", {}), {
-      code: "FRONTEND_PERMISSION_DENIED",
-    });
   } finally {
     restore();
   }
 });
 
-test("a denied tool call and a revoked policy cannot reuse prior permission", async (t) => {
+test("a revoked policy cannot reuse prior permission", async (t) => {
   let allowed = true;
   const restore = installPermissionPolicy(() => allowed);
   const original = globalThis.fetch;
@@ -130,9 +126,6 @@ test("a denied tool call and a revoked policy cannot reuse prior permission", as
   await API.request("PUT", "/api/v2/user", { json: {} });
   allowed = false;
   await assert.rejects(API.request("PUT", "/api/v2/user", { json: {} }), {
-    code: "FRONTEND_PERMISSION_DENIED",
-  });
-  assert.throws(() => assertToolPermission("create_transaction", {}), {
     code: "FRONTEND_PERMISSION_DENIED",
   });
   assert.equal(calls, 1);

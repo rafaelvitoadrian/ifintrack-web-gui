@@ -14,8 +14,8 @@ The gateway only forwards to the production API, its own default host (`etc/app.
 
 GitHub Actions verifies tests and builds on pull requests and pushes to main. Only main pushes/manual runs deploy to the existing Cloudflare Pages project fintrack-new-gen. Pull requests never receive deployment secrets.
 
-Configure repository Actions secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages Edit scoped to the deployment account) and CLOUDFLARE_ACCOUNT_ID. Existing AI keys remain in Cloudflare Pages Secrets, not GitHub source or frontend variables. The FINANCE_AGENT service binding reuses the existing deployed Mastra service and D1.
+Configure repository Actions secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages Edit scoped to the deployment account) and CLOUDFLARE_ACCOUNT_ID. The site holds no AI key: Tebby, the Mastra server, is its only AI and keeps the key itself. Set AKUN_MASTRA_ENABLED=true to switch it on; see CLOUDFLARE.md for its address.
 
-Do not commit etc/ai.env, .env files, provider keys, database files, local screenshots or live verification data. Configure local AI using etc/ai.env.example.
+Do not commit .env files, provider keys, database files, local screenshots or live verification data. To use Tebby locally, set AKUN_MASTRA_ENABLED=true and AKUN_AGENT_PROXY to a Mastra server.
 
 Source is separated from the original application. Agent code is included under agent-service for reference/local use; this workflow deploys the Pages frontend and gateway only and does not change the shared agent service.

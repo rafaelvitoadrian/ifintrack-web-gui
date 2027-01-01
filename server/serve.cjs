@@ -108,7 +108,6 @@ function parseArgs(argv) {
     } else if (a === "--host" || a === "-h") out.bind = argv[++i];
     else if (a === "--api" || a === "--default-api") out.defaultApi = argv[++i];
     else if (a === "--config") out.config = argv[++i];
-    else if (a === "--ai-config" || a === "--ai-env") out.aiConfig = argv[++i];
     else if (a === "--help") out.help = true;
   }
   return out;
@@ -126,7 +125,6 @@ Options:
   -h, --host <addr>   Bind address       (default: 127.0.0.1)
       --api <host>    Host API default   (default: dari config / AKUN_API_HOST)
       --config <file> Path file config   (default: ${DEFAULT_CONFIG_FILE})
-      --ai-config <f> Path file env AI   (default: /opt/akungui/etc/ai/ai.env)
       --help          Tampilkan bantuan
 
 Urutan prioritas (yang paling tinggi menang):
@@ -138,14 +136,9 @@ Key yang dibaca dari file config:
   akun.api.default-host       = https://api-ifintrack.rafaelvito.online
   akun.api.allowed-hosts      = https://backend-lain.example   (pisahkan dengan koma)
 
-Konfigurasi AI dibaca dari file env TERPISAH (ai.*), example:
-  ai.enabled=true
-  ai.provider=custom
-  ai.custom.base-url=https://yamanomusume.my.id/v1
-  ai.custom.api-key=<server-side-secret>
-  ai.custom.model=delisto/deepseek-v4.1-flash
-
-API key AI hanya dipakai di server dan tidak pernah dikirim ke browser.
+Tebby (satu-satunya AI) berjalan di server Mastra, bukan di sini:
+  AKUN_MASTRA_ENABLED=true
+  AKUN_AGENT_PROXY=https://ai-ifintrack.rafaelvito.online
 `);
   process.exit(0);
 }
@@ -153,29 +146,6 @@ API key AI hanya dipakai di server dan tidak pernah dikirim ke browser.
 const configFile =
   args.config || process.env.AKUN_GUI_CONFIG || DEFAULT_CONFIG_FILE;
 const { values: cfg, exists: cfgExists } = loadConfigFile(configFile);
-
-/* ------------------------------------------------------------------ AI
- * Konfigurasi AI ada di file ENV TERPISAH supaya pemetaan masukan API
- * (9router / provider custom) tidak bercampur dengan konfigurasi server.
- * Env Process masih menang, jadi `docker run -e` bisa menimpa.
- */
-const AI_ENV_FILE =
-  args.aiConfig ||
-  process.env.AKUN_AI_CONFIG ||
-  cfg["ai.env-file"] ||
-  (fs.existsSync(path.join(APP_DIR, "etc", "ai.env"))
-    ? path.join(APP_DIR, "etc", "ai.env")
-    : fs.existsSync("/opt/akungui/etc/ai/ai.env")
-      ? "/opt/akungui/etc/ai/ai.env"
-      : path.join(APP_DIR, "etc", "ai.env"));
-const AI_PREFIX = PROXY_PREFIX + "/ai";
-const aiGateway = require("./ai.js");
-const mcpGateway = require("./mcp.js");
-const aiCfg = aiGateway.buildAiConfig({
-  envFile: AI_ENV_FILE,
-  env: process.env,
-  log,
-});
 
 // CLI menang atas semuanya; kalau tidak ada CLI, pakai env; lalu file config.
 const PORT = Number(
@@ -294,13 +264,6 @@ const MIME = {
 
 function log(...args) {
   const ts = new Date().toISOString().slice(11, 19);
-  if (args[0] === "ai.trace") {
-    console.log(
-      `[${ts}]`,
-      JSON.stringify({ service: "akunkeuangan-ai", ...args[1] }),
-    );
-    return;
-  }
   console.log(`[${ts}]`, ...args);
 }
 
@@ -314,12 +277,7 @@ const RUNTIME_SNIPPET =
     appMode: APP_MODE,
     proxyPrefix: PROXY_PREFIX,
     proxyTargetHeader: TARGET_HEADER,
-    ai: {
-      enabled: aiCfg.enabled,
-      prefix: AI_PREFIX,
-      provider: aiCfg.provider,
-      agentEnabled: process.env.AKUN_MASTRA_ENABLED === "true",
-    },
+    ai: { agentEnabled: process.env.AKUN_MASTRA_ENABLED === "true" },
   }).replaceAll("<", "\\u003c") +
   ";</script>";
 
@@ -508,7 +466,7 @@ const server = http.createServer((req, res) => {
 
   if (url.pathname.startsWith(PROXY_PREFIX + "/agent/")) {
     if (process.env.AKUN_MASTRA_ENABLED !== "true")
-      return sendJson(res, 503, { error: "Asisten baru belum diaktifkan." });
+      return sendJson(res, 503, { error: "Tebby belum diaktifkan di situs ini." });
     // Fixed server-side target, never a user-controlled proxy destination.
     const agentTarget = new URL(
       process.env.AKUN_AGENT_PROXY || "http://127.0.0.1:4111",
@@ -536,28 +494,11 @@ const server = http.createServer((req, res) => {
     req.pipe(upstream);
     return;
   }
-  if (url.pathname === AI_PREFIX + "/mcp") {
-    return mcpGateway.handleNode(req, res, { enabled: aiCfg.enabled });
-  }
-  // Gateway AI ditangani DI SERVER, bukan ikut proxy ke backend.
-  // Harus dicek sebelum proxy: /__akun/ai/... akan ikut ter-rewrite ke host
-  // backend kalau tidak di-branch lebih dulu.
-  if (url.pathname === AI_PREFIX + "/chat") {
-    return aiGateway.handleChat(req, res, url, {
-      cfg: aiCfg,
-      sendJson,
-      log,
-      targetAllowed: (target) => targetAllowed(req, target),
+  // Tebby is the only AI. Older pages may still ask here; never pass that to a backend.
+  if (/^\/__akun\/ai(\/|$)/.test(url.pathname))
+    return sendJson(res, 404, {
+      error: "Alamat AI lama sudah dihapus. Gunakan Tebby.",
     });
-  }
-  if (url.pathname === AI_PREFIX + "/config") {
-    // Endpoint publik: cukup statusnya, bukan alamat penyedia atau lokasi berkas.
-    return sendJson(res, 200, {
-      enabled: aiCfg.enabled,
-      vision: { enabled: aiGateway.visionReady(aiCfg) },
-      active: { ready: aiGateway.activeProvider(aiCfg).ready },
-    });
-  }
 
   if (
     url.pathname === PROXY_PREFIX ||
@@ -602,27 +543,10 @@ server.listen(PORT, BIND, () => {
   console.log("  AI");
   console.log("  ─────────────────────────────────────────────");
   console.log(
-    `  Env file  : ${AI_ENV_FILE}${aiCfg.envFileExists ? "" : "  (tidak ada - pakai env/default)"}`,
+    process.env.AKUN_MASTRA_ENABLED === "true"
+      ? `  Tebby     : ${process.env.AKUN_AGENT_PROXY || "http://127.0.0.1:4111"}`
+      : "  Tebby     : tidak aktif (isi AKUN_MASTRA_ENABLED=true)",
   );
-  if (!aiCfg.enabled) {
-    console.log("  Status    : DIMATIKAN (ai.enabled=false)");
-  } else if (aiCfg.provider === "custom" && aiCfg.custom.baseUrl) {
-    console.log(
-      `  Provider  : custom -> ${aiCfg.custom.baseUrl}${aiCfg.custom.path}`,
-    );
-    console.log(`  Model     : ${aiCfg.custom.model || "(tidak diisi)"}`);
-  } else {
-    const nr = aiCfg.ninerouter;
-    console.log(`  Provider  : 9router -> ${nr.baseUrl}${nr.path}`);
-    console.log(
-      `  API key   : ${nr.apiKey ? "terisi (" + nr.apiKey.length + " karakter)" : "KOSONG - set ai.ninerouter.api-key"}`,
-    );
-    console.log(`  Model     : ${nr.chain.join("  ->  ")}`);
-    if (aiCfg.custom.baseUrl)
-      console.log(
-        `  Fallback  : custom -> ${aiCfg.custom.baseUrl}${aiCfg.custom.path}`,
-      );
-  }
   console.log("");
   console.log("  Host API tetap bisa diganti kapan saja di halaman login.");
   console.log(

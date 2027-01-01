@@ -8,15 +8,13 @@ export async function readAgentResponse(response) {
   } catch {
     throw Object.assign(
       new Error(
-        `Asisten mengembalikan respons yang tidak valid (HTTP ${response.status}). Coba kembali atau gunakan chat lama.`,
+        `Asisten mengembalikan respons yang tidak valid (HTTP ${response.status}). Coba kembali.`,
       ),
       { status: response.status },
     );
   }
   if (!data || typeof data !== "object" || Array.isArray(data))
-    throw new Error(
-      "Data asisten belum dapat dibaca. Coba kembali atau gunakan chat lama.",
-    );
+    throw new Error("Data asisten belum dapat dibaca. Coba kembali.");
   if (!response.ok)
     throw Object.assign(
       new Error(
@@ -24,7 +22,7 @@ export async function readAgentResponse(response) {
           ? "Sesi kedaluwarsa. Silakan masuk kembali."
           : typeof data.error === "string"
             ? data.error
-            : "Asisten belum dapat dihubungi. Gunakan chat lama atau coba kembali.",
+            : "Asisten belum dapat dihubungi. Coba kembali.",
       ),
       {
         status: response.status,
@@ -67,7 +65,7 @@ export async function agentFetch(session, path, options = {}) {
   } catch (error) {
     if (options.signal?.aborted) throw error;
     throw new Error(
-      "Asisten belum dapat dihubungi. Periksa koneksi, coba kembali atau gunakan chat lama.",
+      "Asisten belum dapat dihubungi. Periksa koneksi, lalu coba kembali.",
     );
   }
   return readAgentResponse(response);

@@ -41,12 +41,9 @@ test('the local server is no open proxy and survives a broken address', async (t
     assert.equal(foreign.status, 403);
     assert.equal(foreign.headers['access-control-allow-origin'], undefined);
   }
-  // Addresses outside the list, for the API, MCP and the old chat.
+  // Addresses outside the list.
   for (const target of ['http://169.254.169.254', 'http://192.168.1.1', 'https://evil.example', 'https://dev.example.evil.example']) {
     assert.equal((await send(port, '/__akun/x', { ...own, 'x-akun-target': target })).status, 403, target);
-    assert.equal((await send(port, '/__akun/ai/mcp', { ...own, 'x-akun-target': target }, 'POST', '{}')).status, 403, target);
-    const chat = await send(port, '/__akun/ai/chat', own, 'POST', JSON.stringify({ target, token: 't', question: 'Halo' }));
-    assert.equal(chat.status, 403, target);
   }
   // A domain pointed at this computer must not reach its local services.
   assert.equal((await send(port, '/__akun/x', { Host: 'rebind.example', 'x-akun-target': internal })).status, 403);
@@ -60,8 +57,10 @@ test('the local server is no open proxy and survives a broken address', async (t
   assert.equal(allowed.headers['set-cookie'], undefined);
   assert.equal(allowed.headers['access-control-allow-origin'], undefined);
 
-  const config = JSON.parse((await send(port, '/__akun/ai/config', own)).text);
-  assert.deepEqual(Object.keys(config).sort(), ['active', 'enabled', 'vision']);
+  // The old AI addresses are gone, and the request never reaches the backend.
+  for (const path of ['/ai/chat', '/ai/mcp', '/ai/config'])
+    assert.equal((await send(port, '/__akun' + path, { ...own, 'x-akun-target': internal }, 'POST', '{}')).status, 404, path);
+  assert.deepEqual(seen, ['/api/v1/item']);
 
   for (const path of ['/%E0%A4%A', '/%00', '/..%2f..%2fpackage.json']) assert.ok((await send(port, path)).status >= 400, path);
   assert.equal((await send(port, '/__ping')).status, 200);

@@ -6,7 +6,7 @@ function akunRuntime(agentEnabled) {
     name: "akun-runtime",
     apply: "serve",
     transformIndexHtml(html) {
-      const runtime = `<script>window.__AKUN_RUNTIME__={mode:"proxy",appMode:"development",proxyPrefix:"/__akun",proxyTargetHeader:"x-akun-target",ai:{enabled:true,prefix:"/__akun/ai",provider:"server",agentEnabled:${agentEnabled}}};<\/script>`;
+      const runtime = `<script>window.__AKUN_RUNTIME__={mode:"proxy",appMode:"development",proxyPrefix:"/__akun",proxyTargetHeader:"x-akun-target",ai:{agentEnabled:${agentEnabled}}};<\/script>`;
       return html.replace("<!--AKUN_RUNTIME-->", runtime);
     },
   };

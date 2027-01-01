@@ -37,83 +37,28 @@ export function AppProvider({ children }) {
   const [logs, setLogs] = useState([]);
   const [notice, setNotice] = useState(null);
   const [lastReplay, setLastReplay] = useState(null);
-  const [toolPermissionState, setToolPermissionState] = useState({
-    session: "",
-    scopes: [],
-  });
-  const toolSession = `${session.host}\n${session.token}`;
-  const liveChatSession = useRef(toolSession);
-  liveChatSession.current = toolSession;
-  const [chatState, setChatState] = useState({
-    session: "",
-    messages: [],
-    history: [],
-  });
-  const setChatMessages = useCallback(
-    (update) =>
-      setChatState((previous) => {
-        if (liveChatSession.current !== toolSession) return previous;
-        const current =
-          previous.session === toolSession
-            ? previous
-            : { session: toolSession, messages: [], history: [] };
-        const messages =
-          typeof update === "function" ? update(current.messages) : update;
-        return { ...current, messages: messages.slice(-80) };
-      }),
-    [toolSession],
-  );
-  const setChatHistory = useCallback(
-    (update) =>
-      setChatState((previous) => {
-        if (liveChatSession.current !== toolSession) return previous;
-        const current =
-          previous.session === toolSession
-            ? previous
-            : { session: toolSession, messages: [], history: [] };
-        const history =
-          typeof update === "function" ? update(current.history) : update;
-        return { ...current, history: history.slice(-40) };
-      }),
-    [toolSession],
-  );
-  const toolApprovals =
-    toolPermissionState.session === toolSession
-      ? toolPermissionState.scopes
-      : [];
-  const grantToolApproval = (scope) =>
-    setToolPermissionState((previous) => ({
-      session: toolSession,
-      scopes: [
-        ...new Set([
-          ...(previous.session === toolSession ? previous.scopes : []),
-          scope,
-        ]),
-      ],
-    }));
-  const revokeToolApprovals = () =>
-    setToolPermissionState({ session: "", scopes: [] });
+  const sessionKey = `${session.host}\n${session.token}`;
   const permissions = useResource(
     async (signal) => ({
-      session: toolSession,
+      session: sessionKey,
       index: permissionIndex(
         await API.getAuthorizedPermissionProfiles({ signal }),
       ),
     }),
-    [toolSession, revision],
+    [sessionKey, revision],
     !!session.token,
   );
   const permissionsReady =
     !permissions.loading &&
     !permissions.error &&
-    permissions.data?.session === toolSession;
+    permissions.data?.session === sessionKey;
   const access = permissionsReady ? permissions.data.index : null;
   const can = (name, level = "view") =>
     permissionsReady && hasPermission(access, name, level);
   const canRoute = (route) => permissionsReady && canViewRoute(access, route);
   const liveAccess = useRef(null);
   liveAccess.current = {
-    session: toolSession,
+    session: sessionKey,
     ready: permissionsReady,
     index: access,
   };
@@ -157,8 +102,6 @@ export function AppProvider({ children }) {
       tabs.dispatch({ type: "reset" });
       setLogs([]);
       setLastReplay(null);
-      setToolPermissionState({ session: "", scopes: [] });
-      setChatState({ session: "", messages: [], history: [] });
     },
     [tabs.dispatch],
   );
@@ -196,7 +139,6 @@ export function AppProvider({ children }) {
   useEffect(() => {
     setLogs([]);
     setLastReplay(null);
-    setChatState({ session: toolSession, messages: [], history: [] });
   }, [session.token, session.host]);
   useEffect(() => {
     if (!notice) return;
@@ -258,14 +200,6 @@ export function AppProvider({ children }) {
         clearLogs: () => setLogs([]),
         lastReplay,
         setLastReplay,
-        toolApprovals,
-        grantToolApproval,
-        revokeToolApprovals,
-        chatMessages:
-          chatState.session === toolSession ? chatState.messages : [],
-        chatHistory: chatState.session === toolSession ? chatState.history : [],
-        setChatMessages,
-        setChatHistory,
       }}
     >
       <div

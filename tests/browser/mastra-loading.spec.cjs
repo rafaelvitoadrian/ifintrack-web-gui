@@ -89,11 +89,6 @@ async function setup(page) {
           "data: [DONE]\n\n",
       });
     }
-    if (path === "/__akun/ai/config")
-      return fulfill({
-        enabled: true,
-        active: { ready: true, model: "fixture" },
-      });
     if (path === "/__akun/api/v1/akunkeuangan")
       return fulfill({ data: [{ id: 1, name: "Utama", saldo: 0 }] });
     return fulfill({ data: [] });
@@ -144,7 +139,7 @@ test("Mastra chat restores history, streams tool/text parts, regenerates and esc
   );
   expect(errors).toEqual([]);
 });
-test("stop cancels a pending request, and legacy chat remains available", async ({
+test("stop cancels a pending request", async ({
   page,
 }) => {
   const { errors } = await setup(page);
@@ -177,13 +172,6 @@ test("stop cancels a pending request, and legacy chat remains available", async 
   await expect(
     page.getByRole("button", { name: "Hentikan jawaban", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Chat lama", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Tanya AI · semua kantong" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Analisis baru", exact: true }),
-  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 test("history restore animates and dropdown aligns on desktop and mobile", async ({ page }) => {
@@ -220,9 +208,6 @@ test("new chat keeps its toolbar and composer usable on mobile", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await setup(page);
   await expect(page.getByLabel("Pertanyaan", { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Chat lama", exact: true }),
-  ).toBeVisible();
   expect(
     await page
       .locator(".ai-drawer")

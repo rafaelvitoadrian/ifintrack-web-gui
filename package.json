@@ -15,8 +15,7 @@
     "test:users:live": "node scripts/test-users-live.cjs",
     "test:api:live": "node scripts/test-api-readonly-live.cjs",
     "deploy:pages": "npm run build && wrangler pages deploy dist --project-name fintrack-new-gen --branch main",
-    "dev:pages": "npm run build && wrangler pages dev dist",
-    "sync:ai:pages": "node scripts/sync-ai-env.cjs"
+    "dev:pages": "npm run build && wrangler pages dev dist"
   },
   "dependencies": {
     "@ai-sdk/react": "4.0.151",

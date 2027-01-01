@@ -1,4 +1,3 @@
-import { toolMenu } from "../utils/permissions.js";
 
 // No business mutation is allowed before the authenticated application installs its policy.
 let policy = () => false;
@@ -70,17 +69,4 @@ export function assertRequestPermission(method, rawPath, context) {
   if (["userroles", "integrasi", "fileupload"].includes(menu))
     required.push(["users", "approve"]);
   requirePermissions(required, { ...context, path });
-}
-
-export function assertToolPermission(tool, context) {
-  const menu = toolMenu(tool);
-  requirePermissions(
-    menu
-      ? [
-          ["ai", "initiate"],
-          [menu, "initiate"],
-        ]
-      : null,
-    context,
-  );
 }

@@ -9,7 +9,6 @@ const path = require("node:path");
   for (const endpoint of [
     "/",
     "/__ping",
-    "/__akun/ai/config",
     "/workspace-check",
   ]) {
     const response = await fetch(url + endpoint, {
@@ -18,13 +17,7 @@ const path = require("node:path");
     expect(response.status).toBe(200);
     if (endpoint === "/__ping")
       expect(await response.json()).toMatchObject({ ui: "up", mode: "proxy" });
-    else if (endpoint === "/__akun/ai/config") {
-      const config = await response.json();
-      expect(config.enabled).toBe(true);
-      expect(config.active.ready).toBe(true);
-      report.aiEnabled = config.enabled;
-      report.aiReady = config.active.ready;
-    } else expect(await response.text()).toContain("IFINTRACK");
+    else expect(await response.text()).toContain("IFINTRACK");
     report.checks[endpoint] = response.status;
   }
   const edge = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
@@ -65,6 +58,7 @@ const path = require("node:path");
       agentEnabled: window.__AKUN_RUNTIME__?.ai?.agentEnabled,
     }));
     expect(runtime.appMode).toBe("production");
+    expect(runtime.agentEnabled).toBe(true);
     report.appMode = runtime.appMode;
     report.agentEnabled = !!runtime.agentEnabled;
     await expect(
