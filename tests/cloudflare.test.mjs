@@ -333,3 +333,37 @@ test('the old chat needs AI permission and stops at the daily limit', async () =
     assert.equal(provider, 3);
   } finally { globalThis.fetch = original; }
 });
+
+test('gateway refuses transaction amounts that are not positive', async () => {
+  const original = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (_url, options) => { sent.push(await new Response(options.body).text()); return new Response('{}'); };
+  const write = (method, body) => worker(new Request('https://ui.example/__akun/api/v1/transaksikeuangan', { method, body }), { AKUN_API_HOST: 'https://api.example' });
+  try {
+    for (const method of ['POST', 'PUT'])
+      for (const body of ['{"nominal":-5000}', '{"nominal":0}', '{"nominal":"-1"}', '{}', 'not json'])
+        assert.deepEqual(await (await write(method, body)).json(), { error: 'Nominal harus lebih besar dari 0.' }, method + ' ' + body);
+    assert.equal(sent.length, 0);
+    assert.equal((await write('POST', '{"nominal":2500.5,"name":"kopi"}')).status, 200);
+    assert.deepEqual(sent, ['{"nominal":2500.5,"name":"kopi"}']);
+  } finally { globalThis.fetch = original; }
+});
+
+test('gateway names the real client only to the default backend and never trusts the browser', async () => {
+  const original = globalThis.fetch;
+  let headers;
+  globalThis.fetch = async (_url, options) => { headers = options.headers; return new Response('{}'); };
+  const call = (env, target) => worker(new Request('https://ui.example/__akun/api/v1/user/loginv2', {
+    method: 'POST', body: 'x', headers: { 'CF-Connecting-IP': '203.0.113.7', 'x-akun-client-ip': '1.1.1.1', 'x-akun-gateway-secret': 'forged', ...(target && { 'x-akun-target': target }) },
+  }), env);
+  try {
+    await call({ AKUN_GATEWAY_SECRET: 's3cret', AKUN_API_HOST: 'https://api.example' });
+    assert.equal(headers.get('x-akun-client-ip'), '203.0.113.7');
+    assert.equal(headers.get('x-akun-gateway-secret'), 's3cret');
+    for (const [env, target] of [[{}, undefined], [{ AKUN_GATEWAY_SECRET: 's3cret', AKUN_ALLOWED_BACKENDS: 'https://other.example' }, 'https://other.example']]) {
+      await call(env.AKUN_ALLOWED_BACKENDS ? env : { ...env, AKUN_API_HOST: 'https://api.example' }, target);
+      assert.equal(headers.get('x-akun-client-ip'), null);
+      assert.equal(headers.get('x-akun-gateway-secret'), null);
+    }
+  } finally { globalThis.fetch = original; }
+});

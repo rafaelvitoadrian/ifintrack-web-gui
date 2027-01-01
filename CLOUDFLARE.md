@@ -55,3 +55,14 @@ Verifikasi deployment: `/` menyajikan IFINTRACK, `/__ping` mengembalikan status 
 Audit gap 21 Oktober 2026 mencakup audit event/detail, operasional jadwal/Gantt, checkpoint password Users, perbaikan mobile/keyboard dan pemisahan bundle halaman. Audit lanjutan menambahkan permission sesi pada menu/tab/pencarian/halaman/request tulis, pencarian user/role per field dan default login v2 dengan fallback v1. Hak akses sesi berlaku pada semua mode. Laporan terbaru: [docs/GAP_FOLLOWUP_2026-10-21.md](docs/GAP_FOLLOWUP_2026-10-21.md).
 
 Finance Agent baru bersifat opsional. Pages memerlukan flag `AKUN_MASTRA_ENABLED=true` serta service binding `FINANCE_AGENT`; layanan agent juga harus mengizinkan backend yang dipilih. Flag belum diaktifkan untuk target LAN 9090. Chat AI existing tetap aktif menggunakan Secrets yang sudah tersedia. Respons chat nyata tidak diuji pada run ini; konfigurasi publiknya terverifikasi enabled/ready.
+
+## Gateway checks and client address
+
+The gateway refuses `POST`/`PUT /__akun/api/v1/transaksikeuangan` unless `nominal` is greater than 0. This protects the website only: the backend is reachable directly and must enforce the same rule itself.
+
+Set the Pages secret `AKUN_GATEWAY_SECRET` (a long random value, also configured on the backend) to have the gateway send these headers to the default backend:
+
+- `x-akun-client-ip`: the visitor's address (`CF-Connecting-IP`).
+- `x-akun-gateway-secret`: the shared secret.
+
+The backend must use `x-akun-client-ip` for rate limiting only when the secret matches; otherwise it must ignore the header. Without the secret the gateway sends neither, and any values sent by a browser are removed.

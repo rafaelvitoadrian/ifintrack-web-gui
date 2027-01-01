@@ -74,7 +74,7 @@ export function useTransactionEditor(resource) {
           type: "number",
           required: true,
           step: "any",
-          min: row ? undefined : 0,
+          min: 0.01,
           value: row?.nominal ?? "",
         },
         {
