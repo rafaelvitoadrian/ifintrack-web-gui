@@ -33,6 +33,9 @@
     "prettier": "^3.9.10",
     "tailwindcss": "^4.3.3",
     "vite": "^7.0.0",
-    "wrangler": "^4.151.1"
+    "wrangler": "^4.177.0"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   }
 }

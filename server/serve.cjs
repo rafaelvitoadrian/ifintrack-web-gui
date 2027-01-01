@@ -31,7 +31,9 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { URL } = require("url");
+const { randomUUID } = require("crypto");
 const { ngrokHeaders } = require("./backend-headers.js");
+const { securityHeaders, nonceScripts } = require("./security-headers.js");
 
 // Vite serves source during development; this gateway serves compiled assets.
 const APP_DIR = path.resolve(__dirname, "..");
@@ -134,6 +136,7 @@ Key yang dibaca dari file config:
   server.port                 = 3000
   server.address              = 0.0.0.0
   akun.api.default-host       = https://api-ifintrack.rafaelvito.online
+  akun.api.allowed-hosts      = https://backend-lain.example   (pisahkan dengan koma)
 
 Konfigurasi AI dibaca dari file env TERPISAH (ai.*), example:
   ai.enabled=true
@@ -216,6 +219,58 @@ function normalizeHost(raw) {
   return host.replace(/\/+$/, "");
 }
 
+/* ----------------------------------------------------------- allowed hosts
+ * Tanpa daftar ini server menjadi proxy terbuka: siapa pun yang dapat
+ * menjangkaunya bisa membuka alamat di jaringan internal. */
+const ALLOWED_TARGETS = new Set(
+  [
+    "https://api-ifintrack.rafaelvito.online",
+    DEFAULT_API,
+    process.env.AKUN_DAILY_SCHEDULE_HOST,
+    ...String(
+      pick(
+        cfg,
+        process.env,
+        ["akun.api.allowed-hosts", "AKUN_ALLOWED_BACKENDS"],
+        "",
+      ),
+    ).split(","),
+  ]
+    .filter((host) => host && host.trim())
+    .map(normalizeHost),
+);
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const hostnameOf = (url) => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+};
+
+/** Backend milik daftar, atau backend di komputer ini bila UI juga dibuka dari sini. */
+function targetAllowed(req, raw) {
+  const target = normalizeHost(raw || DEFAULT_API);
+  return (
+    ALLOWED_TARGETS.has(target) ||
+    (LOOPBACK.has(BIND) &&
+      LOOPBACK.has(hostnameOf("http://" + req.headers.host)) &&
+      LOOPBACK.has(hostnameOf(target)))
+  );
+}
+
+/** Situs lain di browser yang sama tidak boleh memakai gateway ini. */
+function sameOrigin(req) {
+  if (!req.headers.origin) return true;
+  try {
+    return new URL(req.headers.origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+const FORBIDDEN_TARGET =
+  "Server ini tidak diizinkan. Tambahkan alamatnya ke AKUN_ALLOWED_BACKENDS lalu jalankan ulang.";
+
 /* ------------------------------------------------------------------ mime */
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -270,14 +325,19 @@ const RUNTIME_SNIPPET =
 
 /* ------------------------------------------------------------ static */
 function serveStatic(req, res, url) {
-  let pathname = decodeURIComponent(url.pathname);
+  let pathname;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    return sendJson(res, 400, { error: "Bad request" });
+  }
   if (pathname === "/" || pathname === "") pathname = "/index.html";
 
   const filePath = path.join(
     UI_DIR,
     path.normalize(pathname).replace(/^(\.\.[/\\])+/, ""),
   );
-  if (!filePath.startsWith(UI_DIR)) {
+  if (!filePath.startsWith(UI_DIR + path.sep) || filePath.includes("\0")) {
     return sendJson(res, 403, { error: "Forbidden" });
   }
 
@@ -291,8 +351,13 @@ function serveStatic(req, res, url) {
     if (ext === ".html") {
       fs.readFile(filePath, "utf8", (readErr, html) => {
         if (readErr) return sendJson(res, 500, { error: "read failed" });
-        const injected = html.replace("<!--AKUN_RUNTIME-->", RUNTIME_SNIPPET);
+        const nonce = randomUUID();
+        const injected = nonceScripts(
+          html.replace("<!--AKUN_RUNTIME-->", RUNTIME_SNIPPET),
+          nonce,
+        );
         res.writeHead(200, {
+          ...securityHeaders({ nonce }),
           "Content-Type": type,
           "Cache-Control": "no-store",
           "X-Akun-Ui-Mode": "proxy",
@@ -303,6 +368,7 @@ function serveStatic(req, res, url) {
     }
 
     res.writeHead(200, {
+      ...securityHeaders(),
       "Content-Type": type,
       "Cache-Control": "no-store",
       "X-Akun-Ui-Mode": "proxy",
@@ -314,6 +380,7 @@ function serveStatic(req, res, url) {
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload);
   res.writeHead(status, {
+    ...securityHeaders({ api: true }),
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(body),
     "Cache-Control": "no-store",
@@ -383,13 +450,12 @@ function proxy(req, res, url) {
   const upstream = client.request(options, (upRes) => {
     const outHeaders = {};
     for (const [k, v] of Object.entries(upRes.headers)) {
-      if (k.toLowerCase() === "transfer-encoding") continue;
+      if (/^(transfer-encoding|set-cookie|access-control-.*)$/i.test(k))
+        continue;
       outHeaders[k] = v;
     }
-    // CORS tidak diperlukan (same-origin), tapi tetap ditambahkan biar aman
-    // kalau UI nanti diakses lewat origin lain.
-    outHeaders["access-control-allow-origin"] = req.headers.origin || "*";
-    outHeaders["access-control-expose-headers"] = "*";
+    for (const [k, v] of Object.entries(securityHeaders({ api: true })))
+      outHeaders[k.toLowerCase()] = v;
     outHeaders["cache-control"] = "no-store";
     res.writeHead(upRes.statusCode || 502, outHeaders);
     upRes.pipe(res);
@@ -424,19 +490,6 @@ function proxy(req, res, url) {
   req.pipe(upstream);
 }
 
-/* ------------------------------------------------------------ OPTIONS */
-function handlePreflight(req, res, url) {
-  res.writeHead(204, {
-    "Access-Control-Allow-Origin": req.headers.origin || "*",
-    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,PATCH,OPTIONS",
-    "Access-Control-Allow-Headers":
-      req.headers["access-control-request-headers"] || "*",
-    "Access-Control-Max-Age": "600",
-    "Cache-Control": "no-store",
-  });
-  res.end();
-}
-
 /* -------------------------------------------------------------- server */
 const server = http.createServer((req, res) => {
   let url;
@@ -444,6 +497,13 @@ const server = http.createServer((req, res) => {
     url = new URL(req.url, "http://localhost");
   } catch (e) {
     return sendJson(res, 400, { error: "Bad request" });
+  }
+
+  if (url.pathname.startsWith(PROXY_PREFIX + "/")) {
+    if (!sameOrigin(req))
+      return sendJson(res, 403, { error: "Origin tidak diizinkan." });
+    if (!targetAllowed(req, req.headers[TARGET_HEADER]))
+      return sendJson(res, 403, { error: FORBIDDEN_TARGET });
   }
 
   if (url.pathname.startsWith(PROXY_PREFIX + "/agent/")) {
@@ -479,16 +539,24 @@ const server = http.createServer((req, res) => {
   if (url.pathname === AI_PREFIX + "/mcp") {
     return mcpGateway.handleNode(req, res, { enabled: aiCfg.enabled });
   }
-  if (req.method === "OPTIONS") return handlePreflight(req, res, url);
-
   // Gateway AI ditangani DI SERVER, bukan ikut proxy ke backend.
   // Harus dicek sebelum proxy: /__akun/ai/... akan ikut ter-rewrite ke host
   // backend kalau tidak di-branch lebih dulu.
   if (url.pathname === AI_PREFIX + "/chat") {
-    return aiGateway.handleChat(req, res, url, { cfg: aiCfg, sendJson, log });
+    return aiGateway.handleChat(req, res, url, {
+      cfg: aiCfg,
+      sendJson,
+      log,
+      targetAllowed: (target) => targetAllowed(req, target),
+    });
   }
   if (url.pathname === AI_PREFIX + "/config") {
-    return aiGateway.handleConfig(req, res, { cfg: aiCfg, sendJson, log });
+    // Endpoint publik: cukup statusnya, bukan alamat penyedia atau lokasi berkas.
+    return sendJson(res, 200, {
+      enabled: aiCfg.enabled,
+      vision: { enabled: aiGateway.visionReady(aiCfg) },
+      active: { ready: aiGateway.activeProvider(aiCfg).ready },
+    });
   }
 
   if (
@@ -500,8 +568,7 @@ const server = http.createServer((req, res) => {
 
   // health UI server
   if (url.pathname === "/__ping") {
-    const target = normalizeHost(url.searchParams.get("host") || DEFAULT_API);
-    return sendJson(res, 200, { ui: "up", defaultApi: target, mode: "proxy" });
+    return sendJson(res, 200, { ui: "up", mode: "proxy" });
   }
 
   return serveStatic(req, res, url);

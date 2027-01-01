@@ -286,6 +286,21 @@ test('pages carry browser protection and only our own inline scripts may run', a
   assert.match(file.headers.get('strict-transport-security'), /max-age/);
 });
 
+test('a backend answer never runs as a page of this site', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<script>steal()</script>', { headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': "default-src *", 'Access-Control-Allow-Origin': '*' } });
+  const assets = () => { throw new Error('assets'); };
+  try {
+    for (const path of ['/__akun/api/x', '/__akun/agent/threads', '/__akun/ai/config', '/__ping']) {
+      const response = await worker(new Request('https://ui.example' + path, { headers: { 'x-akun-target': 'https://api.example' } }), { AKUN_API_HOST: 'https://api.example', AKUN_MASTRA_ENABLED: 'true' }, assets);
+      assert.equal(response.status, 200, path);
+      assert.equal(response.headers.get('content-security-policy'), "default-src 'none'; frame-ancestors 'none'; sandbox", path);
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff', path);
+      assert.equal(response.headers.get('access-control-allow-origin'), null, path);
+    }
+  } finally { globalThis.fetch = original; }
+});
+
 test('the old chat needs AI permission and stops at the daily limit', async () => {
   const original = globalThis.fetch;
   let provider = 0;

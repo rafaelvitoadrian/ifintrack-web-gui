@@ -21,6 +21,7 @@ test("UI Worker delegates streaming to its fixed service binding", async () => {
     request,
     {
       AKUN_MASTRA_ENABLED: "true",
+      AKUN_AGENT_PROXY: "binding",
       FINANCE_AGENT: {
         fetch: async (forwarded: Request) => {
           assert.equal(forwarded, request);

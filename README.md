@@ -8,6 +8,8 @@ Production: https://fintrack-new-gen.pages.dev
 
 Use Node.js 24. Run npm ci, then npm run dev. Frontend: http://127.0.0.1:5186; gateway: http://127.0.0.1:5187. Run npm test and npm run build to verify changes.
 
+The gateway only forwards to the production API, its own default host (`etc/app.config`), and a backend on the same computer. List any other backend in `AKUN_ALLOWED_BACKENDS` (comma separated) or `akun.api.allowed-hosts`; everything else gets a 403, as do requests from other websites.
+
 ## Continuous deployment
 
 GitHub Actions verifies tests and builds on pull requests and pushes to main. Only main pushes/manual runs deploy to the existing Cloudflare Pages project fintrack-new-gen. Pull requests never receive deployment secrets.
