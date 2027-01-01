@@ -12,10 +12,7 @@ async function setup(
     scheduleDown = false,
     rejectPassword = false,
     production = false,
-    toolChat = false,
     emptyAccounts = false,
-    vision = false,
-    failChat = false,
     userFailOnce = false,
   } = {},
 ) {
@@ -475,127 +472,6 @@ async function setup(
     if (path.startsWith("/fileupload/"))
       return json({ filename: "fixture.txt" });
     if (path === "/actuator/health") return json({ status: "UP" });
-    if (path === "/ai/config")
-      return json({
-        enabled: true,
-        vision: { enabled: vision, model: vision ? "vision-fixture" : null },
-        provider: "fixture",
-        active: {
-          label: "Fixture",
-          model: "test-model",
-          keySet: true,
-          ready: true,
-          missing: [],
-        },
-      });
-    if (path === "/ai/mcp") {
-      if (body.method === "notifications/initialized")
-        return route.fulfill({ status: 202, body: "" });
-      const reply = (result) => json({ jsonrpc: "2.0", id: body.id, result });
-      if (body.method === "initialize")
-        return reply({
-          protocolVersion: "2025-11-25",
-          capabilities: { tools: {} },
-          serverInfo: { name: "fixture", version: "1" },
-        });
-      if (body.params.name === "prepare_action") {
-        const action = body.params.arguments;
-        return reply({
-          structuredContent: {
-            tool: action.tool,
-            title:
-              action.tool === "create_account"
-                ? "Buat akun keuangan"
-                : action.tool === "update_transaction"
-                  ? "Edit transaksi"
-                  : action.tool === "create_transaction"
-                    ? "Buat transaksi"
-                    : "Buat kategori",
-            arguments: action.arguments,
-            fingerprint: "fixture-fingerprint",
-            expiresAt: Date.now() + 900000,
-            entries: [
-              ["Nama", action.arguments.name || "Makan siang"],
-              [
-                "Rekening",
-                action.arguments.accountId === 2 ? "Rekening kedua" : "Kas",
-              ],
-            ],
-            previous:
-              action.tool === "update_transaction"
-                ? [["Nominal", "Rp 25.000"]]
-                : [],
-            scope: `${action.tool}:${action.arguments.accountId || "new"}`,
-            scopeLabel: "tindakan ini pada rekening yang dipilih",
-          },
-        });
-      }
-      if (body.params.arguments?.name?.includes("Gagal"))
-        return reply({
-          isError: true,
-          content: [{ type: "text", text: "Nama kategori ditolak backend." }],
-        });
-      return reply({
-        structuredContent: { ok: true, message: "Tindakan berhasil disimpan." },
-      });
-    }
-    if (path === "/ai/chat" && failChat)
-      return json(
-        {
-          error:
-            "Provider harus mengembalikan JSON berisi answer dan actions. PRIVATE-TRACE",
-          traceId: "trace-test",
-        },
-        502,
-      );
-    if (path === "/ai/chat" && toolChat) {
-      const question = body.question;
-      const action = /akun baru/i.test(question)
-        ? {
-            tool: "create_account",
-            arguments: { name: "Kas Baru", accountType: 1 },
-          }
-        : body.content?.some((part) => part.type === "image") ||
-            /catat pengeluaran/i.test(question)
-          ? {
-              tool: "create_transaction",
-              arguments: {
-                accountId: body.receiptAccountId || 1,
-                name: "Belanja",
-                amount: 25000,
-                type: 2,
-                date: "2026-10-18T12:00:00",
-              },
-            }
-          : /edit transaksi/i.test(question)
-            ? {
-                tool: "update_transaction",
-                arguments: { accountId: 1, transactionId: 102, amount: 35000 },
-              }
-            : {
-                tool: "create_category",
-                arguments: {
-                  accountId: /rekening kedua/i.test(question) ? 2 : 1,
-                  name: question.slice(0, 100),
-                  type: 2,
-                },
-              };
-      return json({
-        answer: "Saya siapkan usulan berikut untuk Anda.",
-        actions: [action],
-        stats: { total: 0, partial: true, contextOnly: !!body.toolContextOnly },
-        accounts,
-      });
-    }
-    if (path === "/ai/chat")
-      return json({
-        answer:
-          "**Ringkasan**\n\n| Rekening | Keluar |\n|---|---|\n| Utama | Rp 1.250.000 |\n\n<script>alert(1)</script>",
-        provider: "fixture",
-        model: "test-model",
-        stats: { rowsSent: 4, expense: 1250000 },
-        accounts,
-      });
     return json({ message: `Unmocked ${method} ${path}` }, 500);
   });
   await page.goto("/");

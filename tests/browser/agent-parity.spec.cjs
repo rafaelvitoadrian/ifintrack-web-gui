@@ -8,7 +8,7 @@ const savedThreadKey =
 
 async function setupAgent(
   page,
-  { stage2 = false, malformedHistory = false } = {},
+  { stage2 = false, malformedHistory = false, grants } = {},
 ) {
   const calls = [],
     errors = [],
@@ -31,7 +31,8 @@ async function setupAgent(
       localStorage.setItem("fintrack.identity", "agent@example.test");
       localStorage.setItem("fintrack.host", "http://fixture.invalid");
       localStorage.setItem("fintrack.loginAt", String(Date.now()));
-      localStorage.setItem("fintrack.ai.mode", JSON.stringify("agent"));
+      // A browser that last used the removed chat must open Tebby all the same.
+      localStorage.setItem("fintrack.ai.mode", JSON.stringify("legacy"));
       localStorage.setItem(savedThreadKey, firstThread);
       sessionStorage.setItem(
         "fintrack.tabs",
@@ -149,11 +150,10 @@ async function setupAgent(
       }
       return json({ error: "Unknown fixture route" }, 404);
     }
-    if (pathname === "/__akun/ai/config")
-      return json({
-        enabled: false,
-        reason: "Chat lama tersedia untuk fixture.",
-      });
+    if (pathname.startsWith("/__akun/ai")) {
+      unexpectedWrites.push(pathname);
+      return json({ error: "Only Tebby may be asked" }, 404);
+    }
     if (request.method() !== "GET") {
       unexpectedWrites.push(pathname);
       return json(
@@ -162,7 +162,7 @@ async function setupAgent(
       );
     }
     if (pathname === "/__akun/api/v2/user/fetchAuthorizedPermissionProfiles")
-      return json(permissionProfiles());
+      return json(permissionProfiles(grants));
     if (pathname === "/__akun/api/v1/akunkeuangan")
       return json({
         data: [
@@ -198,7 +198,7 @@ async function setupAgent(
   };
 }
 
-test("agent restores thread history, retains minimized drafts, creates a thread and switches legacy mode", async ({
+test("agent restores thread history, retains minimized drafts, creates a thread and is the only chat", async ({
   page,
 }) => {
   const state = await setupAgent(page);
@@ -241,39 +241,18 @@ test("agent restores thread history, retains minimized drafts, creates a thread 
       (call) => call.path === "/__akun/agent/threads" && call.method === "POST",
     ),
   ).toHaveLength(1);
-  await drawer.getByRole("button", { name: "Chat lama", exact: true }).click();
-  await expect(
-    drawer.getByRole("heading", {
-      name: "Tanya AI · semua kantong",
-      exact: true,
-    }),
-  ).toBeVisible();
-  await drawer
-    .getByRole("button", { name: "Analisis baru", exact: true })
-    .click();
-  await expect(
-    drawer.getByRole("heading", {
-      name: "Analisis AI · baca saja",
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(drawer.getByLabel("Percakapan", { exact: true })).toHaveValue(
-    nextThread,
-  );
+  await expect(drawer.getByText(/chat lama/i)).toHaveCount(0);
   expect(state.errors).toEqual([]);
   expect(state.unexpectedWrites).toEqual([]);
 });
 
-test("agent malformed history offers retry and legacy fallback without crashing", async ({
+test("agent malformed history offers retry without crashing", async ({
   page,
 }) => {
   const state = await setupAgent(page, { malformedHistory: true });
   await expect(state.drawer.getByRole("alert")).toContainText(
     "Riwayat percakapan belum dapat dibaca",
   );
-  await expect(
-    state.drawer.getByRole("button", { name: "Chat lama", exact: true }),
-  ).toBeEnabled();
   state.repairHistory();
   await state.drawer
     .getByRole("button", { name: "Coba muat ulang", exact: true })
@@ -353,5 +332,19 @@ test("Tebby stage 2 shows a proposal, waits for approval and sends the attachmen
   expect(
     state.calls.find((c) => c.path.endsWith("/chat")).body.attachmentId,
   ).toBe("document-id");
+  expect(state.errors).toEqual([]);
+});
+
+test("a View-only user can decline Tebby's proposal but not approve it", async ({
+  page,
+}) => {
+  const state = await setupAgent(page, {
+    stage2: true,
+    grants: { "AI Chatbot": "View", AkunKeuangan: "View" },
+  });
+  const choice = (name) => state.drawer.getByRole("button", { name });
+  await expect(choice("Tolak")).toBeEnabled();
+  await expect(choice("Setujui dan simpan")).toBeDisabled();
+  expect(state.calls.filter((call) => call.method === "POST")).toEqual([]);
   expect(state.errors).toEqual([]);
 });

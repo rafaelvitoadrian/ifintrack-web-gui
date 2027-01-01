@@ -1,26 +1,31 @@
-import legacyGateway from "../../server/ai.js";
+import { existsSync, readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import type { AgentEnv } from "./security.js";
 
-export function modelConfig(env: AgentEnv, envFile = "/nonexistent/ai.env") {
-  const values: Record<string, any> = {};
+const defaultPath = "/chat/completions";
+
+/** Model settings: `ai.*` names in the optional file, overridden by `ai.*` or
+ * `AKUN_AI_*` variables (`AKUN_AI_CUSTOM_BASE__URL` is `ai.custom.base-url`). */
+export function modelConfig(env: AgentEnv, envFile?: string) {
+  const values: Record<string, unknown> =
+    envFile && existsSync(envFile)
+      ? { ...parseEnv(readFileSync(envFile, "utf8")) }
+      : {};
   for (const [key, value] of Object.entries(env)) {
+    if (value === undefined || value === "") continue;
     if (key.startsWith("ai.")) values[key] = value;
     if (key.startsWith("AKUN_AI_"))
       values[
         `ai.${key.slice(8).toLowerCase().replaceAll("__", "-").replaceAll("_", ".")}`
       ] = value;
   }
-  const cfg = legacyGateway.buildAiConfig({
-    envFile,
-    env: values,
-    log: () => {},
-  });
-  const provider = cfg.provider === "custom" ? cfg.custom : cfg.ninerouter;
+  const text = (key: string) => String(values[key] ?? "").trim();
+  const name =
+    text("ai.provider").toLowerCase() === "custom" ? "custom" : "ninerouter";
   return {
-    baseURL: provider.baseUrl,
-    apiKey: provider.apiKey,
-    model:
-      cfg.provider === "custom" ? cfg.custom.model : cfg.ninerouter.models[0],
-    path: provider.path,
+    baseURL: text(`ai.${name}.base-url`).replace(/\/+$/, ""),
+    apiKey: text(`ai.${name}.api-key`),
+    model: text(`ai.${name}.model`).split(",")[0].trim(),
+    path: text(`ai.${name}.path`) || defaultPath,
   };
 }

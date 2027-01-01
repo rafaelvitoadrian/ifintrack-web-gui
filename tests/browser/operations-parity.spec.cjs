@@ -223,7 +223,6 @@ async function fixture(
         eventAction: { name: "Settle instructions", nonTransactional: false },
         dependencies: [{ id: 9, name: "Start of day" }],
       });
-    if (endpoint === "/ai/config") return json({ enabled: false });
     return json({ data: [] });
   });
   await page.goto("/");

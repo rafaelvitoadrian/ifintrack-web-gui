@@ -48,7 +48,7 @@ export function createAgentHandler(env: AgentEnv, dependencies: Dependencies) {
         throw new AgentError(
           503,
           "AGENT_DISABLED",
-          "Asisten baru belum diaktifkan. Gunakan chat lama.",
+          "Tebby belum diaktifkan.",
         );
       if (request.method === "OPTIONS")
         return new Response(null, {

@@ -955,20 +955,15 @@ summary {
 .chat-voice-wave i:nth-child(2), .chat-voice-wave i:nth-child(4) { animation-delay: 200ms; }
 .chat-voice-wave i:nth-child(3) { animation-delay: 400ms; }
 .chat-attachment { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); animation: chat-attachment-in 180ms ease-out; }
-.chat-attachment > img { width: 48px; height: 56px; object-fit: cover; border-radius: 6px; }
 .chat-attachment-info { flex: 1; min-width: 0; }
 .chat-attachment-info > strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .chat-attachment-info > small { font-size: 12px; display: block; color: var(--muted); }
-.chat-attachment > .field { width: 100%; }
-.chat-attachment .field > label { font-size: 12px; }
-.chat-attachment select { border-radius: 8px; font-size: 12px; }
 .chat-drop-hint { position: absolute; inset: 0; z-index: 1; pointer-events: none; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 21px; background: var(--panel); color: var(--accent); }
 .chat-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 12px; }
 .chat-composer-footer > div { display: flex; gap: 12px; }
 .chat-composer-footer button { padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; }
 .chat-composer-footer button:hover:not(:disabled) { color: var(--text); }
 .chat-composer-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
-.chat-revoke { font-size: 12px; }
 @keyframes chat-listening-glow { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 8%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); } }
 @keyframes chat-voice-wave { from { transform: scaleY(.45); } to { transform: scaleY(1.4); } }
 @keyframes chat-attachment-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
@@ -1053,10 +1048,6 @@ summary {
 .chat-approval .key-values { grid-template-columns: minmax(90px, 1fr) minmax(0, 1.6fr); font-size: 12px; }
 .chat-approval > small { line-height: 1.6; }
 .chat-approval .actions { gap: 8px; }
-.chat-composer.awaiting-approval > details,
-.chat-composer.awaiting-approval > .field,
-.chat-composer.awaiting-approval > .actions,
-.chat-composer.awaiting-approval > small { display: none; }
 .rich-text {
   overflow-wrap: anywhere;
 }

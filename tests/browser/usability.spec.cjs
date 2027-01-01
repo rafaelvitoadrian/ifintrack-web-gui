@@ -75,7 +75,6 @@ async function setup(page) {
       data = {
         data: url.searchParams.get("idAkun") === "1" ? transactions : [],
       };
-    if (url.pathname === "/__akun/ai/config") data = { enabled: false };
     return route.fulfill({
       contentType: "application/json",
       body: JSON.stringify(data),

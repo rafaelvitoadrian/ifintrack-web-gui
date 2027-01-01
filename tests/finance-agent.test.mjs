@@ -68,7 +68,7 @@ test("network failure remains recoverable without leaking session credentials", 
       "/threads",
     ),
     (error) =>
-      /Gunakan chat lama|gunakan chat lama/.test(error.message) &&
+      /coba kembali/i.test(error.message) &&
       !error.message.includes("fixture-token"),
   );
 });
@@ -124,7 +124,7 @@ test("Pages agent route forwards to explicit service binding and never the arbit
       throw new Error("Must not serve assets");
     });
     assert.equal(unavailable.status, 503);
-    assert.match((await unavailable.json()).error, /chat lama/);
+    assert.match((await unavailable.json()).error, /Tebby belum diaktifkan/);
   }
 });
 
@@ -231,5 +231,5 @@ test("Pages sends chat to the owner's own Tebby address without cookies or forei
   };
   const down = await ask();
   assert.equal(down.status, 502);
-  assert.match((await down.json()).error, /chat lama/);
+  assert.match((await down.json()).error, /belum dapat dihubungi/);
 });

@@ -125,11 +125,6 @@ async function fixture(
         contentType: "application/json",
         body: JSON.stringify(data),
       });
-    if (endpoint === "/ai/config")
-      return json({
-        enabled: false,
-        reason: "AI dinonaktifkan dalam fixture pengujian.",
-      });
     if (endpoint.includes("/user/login")) {
       loginAttempts.push(endpoint);
       const status = endpoint.endsWith("loginv2")
@@ -404,7 +399,7 @@ test("mobile menu traps focus, empty account updates charts, AI drawer opens", a
     .click();
   await expect(
     page.getByRole("complementary", { name: "Tanya AI" }),
-  ).toBeVisible();
+  ).toContainText("Tebby belum aktif di situs ini.");
   await page.getByRole("button", { name: "Tutup chat", exact: true }).click();
   await noOverflow(page);
   expect(errors).toEqual([]);
@@ -617,9 +612,23 @@ test("mobile shortcuts keep transaction actions reachable and AI prompts editabl
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
+  await page.addInitScript(() => {
+    let runtime;
+    Object.defineProperty(window, "__AKUN_RUNTIME__", {
+      configurable: true,
+      get: () => runtime,
+      set: (value) => {
+        runtime = { ...value, ai: { agentEnabled: true } };
+      },
+    });
+  });
   const { errors, writes } = await fixture(page);
-  await page.route("**/__akun/ai/config", (route) =>
-    route.fulfill({ json: { enabled: true, active: { ready: true } } }),
+  await page.route("**/__akun/agent/threads**", (route) =>
+    route.fulfill({
+      json: route.request().url().endsWith("/threads")
+        ? { threads: [{ id: "t1", title: "Percakapan" }] }
+        : { messages: [] },
+    }),
   );
   const dock = page.getByRole("navigation", { name: "Akses cepat" });
   await dock.getByRole("button", { name: "Transaksi" }).click();

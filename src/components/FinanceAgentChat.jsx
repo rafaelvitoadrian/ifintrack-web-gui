@@ -16,7 +16,7 @@ import { AgentProgress } from "./AgentProgress.jsx";
 
 const prefix = "/__akun/agent";
 
-export function FinanceAgentChat({ hidden, onClose, onMinimize, onLegacy }) {
+export function FinanceAgentChat({ hidden, onClose, onMinimize }) {
   const { session } = useApp();
   const [thread, setThread] = useState(null);
   const [threads, setThreads] = useState([]);
@@ -103,9 +103,6 @@ export function FinanceAgentChat({ hidden, onClose, onMinimize, onLegacy }) {
       <header className="panel-head">
         <h2>{thread?.stage2 ? "Tebby AI" : "Analisis AI · baca saja"}</h2>
         <div className="actions">
-          <Button onClick={onLegacy} disabled={busy}>
-            Chat lama
-          </Button>
           <Button
             icon="minus"
             onClick={onMinimize}
@@ -379,19 +376,13 @@ function AgentThread({ thread, session, hidden, setBusy, onNew, onHistory }) {
         inputRef={inputRef}
         hidden={hidden}
         busy={busy}
-        hasPending={false}
-        accountsLoading={false}
-        enabled
-        visionEnabled={thread.stage2}
-        documentMode={thread.stage2}
-        accounts={[]}
+        attachmentsEnabled={thread.stage2}
         attachment={file}
-        attachReceipt={attach}
+        onAttach={attach}
         removeAttachment={() => {
           setFile(null);
           setUploadError(null);
         }}
-        toolApprovals={[]}
         examples={[
           "Berapa pengeluaran bulan lalu?",
           "Tampilkan 10 transaksi bulan ini.",

@@ -1,8 +1,5 @@
 import { defaultApi, productionAgent, productionApi } from "../src/services/backend.js";
-import { Readable } from "node:stream";
 import { Buffer } from "node:buffer";
-import ai from "../server/ai.js";
-import mcp from "../server/mcp.js";
 import backendHeaders from "../server/backend-headers.js";
 import security from "../server/security-headers.js";
 
@@ -32,123 +29,6 @@ function allowedTarget(raw, env) {
   return target;
 }
 
-function aiConfig(env) {
-  const values = Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith("ai.")));
-  for (const [key, value] of Object.entries(env)) {
-    if (key.startsWith("AKUN_AI_")) {
-      // Double underscore represents a hyphen: CUSTOM_BASE__URL -> ai.custom.base-url.
-      values['ai.' + key.slice(8).toLowerCase().replaceAll('__', '-').replaceAll('_', '.')] = value;
-    }
-  }
-  values['ai.enabled'] ??= 'false';
-  return ai.buildAiConfig({ envFile: '/nonexistent/ai.env', env: values, log: () => {} });
-}
-
-/** Daily counts for the old chat, kept in Cloudflare's cache: no database is needed, but
- * each data centre counts for itself. */
-function usageStore(origin) {
-  const cache = globalThis.caches?.default;
-  if (!cache) return undefined;
-  const at = (key) => `${origin}/__akun/ai/usage/${key}`;
-  return {
-    read: async (key) => Number(await (await cache.match(at(key)))?.text()) || 0,
-    write: (key, count) => cache.put(at(key), new Response(String(count), { headers: { 'Cache-Control': 'public, max-age=86400' } })),
-  };
-}
-
-async function aiRequest(request, url, env) {
-  const origin = request.headers.get('Origin');
-  if (origin && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
-  const cfg = aiConfig(env);
-  if (url.pathname === '/__akun/ai/mcp') {
-    try { allowedTarget(request.headers.get('x-akun-target'), env); }
-    catch (error) { return json({ error: error.message }, error.status || 400); }
-    const reader = request.body?.getReader();
-    const chunks = []; let size = 0;
-    if (reader) while (true) {
-      const next = await reader.read(); if (next.done) break;
-      size += next.value.byteLength;
-      if (size > 65536) { await reader.cancel(); return json({ error: 'Permintaan MCP terlalu besar.' }, 413); }
-      chunks.push(Buffer.from(next.value));
-    }
-    const result = await mcp.handleHttp({ method: request.method, headers: request.headers, origin: url.origin, body: Buffer.concat(chunks).toString(), enabled: cfg.enabled });
-    return result.body == null ? new Response(null, { status: result.status }) : json(result.body, result.status);
-  }
-  let response;
-  const ctx = {
-    cfg,
-    usage: usageStore(url.origin),
-    log: (event, details = {}) => {
-      if (event === 'ai.trace') {
-        const safe = Object.fromEntries(['traceId', 'event', 'provider', 'model', 'reason', 'status', 'durationMs', 'actions', 'outputChars', 'next', 'attempt', 'retry', 'finishReason'].filter(key => details[key] !== undefined).map(key => [key, details[key]]));
-        console.log(JSON.stringify({ service: 'akunkeuangan-ai', ...safe }));
-        return;
-      }
-      // The Node gateway's diagnostic strings can contain upstream response
-      // bodies or user/account details. Map them to fixed labels before logging.
-      const value = String(event || '');
-      const category = value.startsWith('ai: gagal ambil konteks') ? 'context.failure'
-        : value.startsWith('ai: provider gagal') ? 'provider.failure'
-        : value.startsWith('ai: fallback custom gagal') ? 'fallback.failure'
-        : value.startsWith('ai: 9router gagal') ? 'fallback.started'
-        : value.startsWith('ai: model ') ? 'model.retry'
-        : value.startsWith('ai: ') ? 'gateway.retry'
-        : 'gateway.event';
-      console.log(JSON.stringify({
-        service: 'akunkeuangan-ai', event: category,
-        method: request.method, path: url.pathname,
-        ...(Number.isInteger(details.status) ? { status: details.status } : {}),
-        ...(Number.isFinite(details.durationMs) ? { durationMs: details.durationMs } : {}),
-      }));
-    },
-    sendJson: (_res, status, data) => { response = json(data, status); },
-  };
-  if (url.pathname === '/__akun/ai/config' && request.method === 'GET') {
-    // Public endpoint: say what works, not where the provider is.
-    return json({ enabled: cfg.enabled, vision: { enabled: ai.visionReady(cfg) }, active: { ready: ai.activeProvider(cfg).ready } });
-  }
-  if (url.pathname !== '/__akun/ai/chat' || request.method !== 'POST') return json({ error: 'Not found' }, 404);
-  const startedAt = Date.now();
-  ctx.log('chat.request');
-  // Bound streamed input before adapting to the existing gateway.
-  const reader = request.body?.getReader();
-  const chunks = [];
-  let size = 0;
-  if (reader) {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > 5 * 1024 * 1024) {
-        await reader.cancel();
-        response = json({ error: 'Body terlalu besar' }, 413);
-        ctx.log('chat.rejected');
-        return response;
-      }
-      chunks.push(Buffer.from(value));
-    }
-  }
-  const body = Buffer.concat(chunks);
-  try {
-    const parsed = JSON.parse(body.toString() || '{}');
-    // The backend verifies the login token before the AI key is used, so only a trusted one may do it.
-    parsed.target = allowedTarget(parsed.target, env);
-    const req = Readable.from([Buffer.from(JSON.stringify(parsed))]);
-    await ai.handleChat(req, {}, url, ctx);
-    response ||= json({ error: 'Gateway AI gagal.' }, 502);
-    ctx.log(response.status < 400 ? 'chat.success' : 'chat.failure', {
-      status: response.status, durationMs: Date.now() - startedAt,
-    });
-    return response;
-  } catch (error) {
-    response = json({ error: error.message }, error.status || 400);
-    ctx.log('chat.rejected', {
-      status: response.status, durationMs: Date.now() - startedAt,
-    });
-    return response;
-  }
-}
-
 /** Tebby's address, set only by the site's owner; null means the FINANCE_AGENT Worker. */
 function agentOrigin(env) {
   const raw = String(env.AKUN_AGENT_PROXY || '').trim() || productionAgent;
@@ -168,7 +48,7 @@ function agentReady(env) {
 }
 
 async function agentRequest(request, url, env) {
-  if (!agentReady(env)) return json({ error: 'Asisten baru belum diaktifkan. Gunakan chat lama.' }, 503);
+  if (!agentReady(env)) return json({ error: 'Tebby belum diaktifkan di situs ini.' }, 503);
   const target = agentOrigin(env);
   if (target === null) return env.FINANCE_AGENT.fetch(request);
   // The other server cannot see that this is the same site, so check it here.
@@ -191,7 +71,7 @@ async function agentRequest(request, url, env) {
     responseHeaders.delete('set-cookie');
     responseHeaders.set('Cache-Control', 'no-store');
     return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
-  } catch { return json({ error: 'Asisten belum dapat dihubungi. Gunakan chat lama.' }, 502); }
+  } catch { return json({ error: 'Asisten belum dapat dihubungi. Coba kembali.' }, 502); }
 }
 
 /** Browser protection for every page, file and proxied answer. */
@@ -243,7 +123,8 @@ async function route(request, env, assets) {
   const url = new URL(request.url);
   if (url.pathname.startsWith('/__akun/agent/')) return agentRequest(request, url, env);
   if (url.pathname === '/__ping') return json({ ui: 'up', mode: 'proxy' });
-  if (url.pathname.startsWith('/__akun/ai/')) return aiRequest(request, url, env);
+  // Tebby is the only AI. Older pages may still ask here; never pass that to a backend.
+  if (/^\/__akun\/ai(\/|$)/.test(url.pathname)) return json({ error: 'Alamat AI lama sudah dihapus. Gunakan Tebby.' }, 404);
   if (url.pathname.startsWith('/__akun/')) {
     const origin = request.headers.get('Origin');
     if (origin && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
@@ -280,7 +161,7 @@ async function route(request, env, assets) {
   const response = await assets(request);
   if (!response.headers.get('Content-Type')?.includes('text/html'))
     return new Response(response.body, { status: response.status, headers: protect(new Headers(response.headers)) });
-  const runtime = { mode: 'proxy', appMode: env.AKUN_APP_MODE === 'development' ? 'development' : 'production', proxyPrefix: '/__akun', proxyTargetHeader: 'x-akun-target', defaultHost: defaultApi(env.AKUN_API_HOST), allowedHosts: allowedHosts(env), dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || '', ai: { enabled: aiConfig(env).enabled, prefix: '/__akun/ai', agentEnabled: agentReady(env) } };
+  const runtime = { mode: 'proxy', appMode: env.AKUN_APP_MODE === 'development' ? 'development' : 'production', proxyPrefix: '/__akun', proxyTargetHeader: 'x-akun-target', defaultHost: defaultApi(env.AKUN_API_HOST), allowedHosts: allowedHosts(env), dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || '', ai: { agentEnabled: agentReady(env) } };
   const nonce = crypto.randomUUID();
   const script = '<script>window.__AKUN_RUNTIME__=' + JSON.stringify(runtime).replaceAll('<', '\\u003c') + ';</script>';
   const html = security.nonceScripts((await response.text()).replace('<!--AKUN_RUNTIME-->', script), nonce);
