@@ -132,6 +132,13 @@ async function route(request, env, assets) {
     try { target = allowedTarget(request.headers.get('x-akun-target') || (env.AKUN_API_HOST && defaultApi(env.AKUN_API_HOST)), env); }
     catch (error) { return json({ error: error.message }, error.status || 400); }
     const headers = new Headers(request.headers);
+    if (env.AKUN_DAILY_SCHEDULE_AUTH === "session") {
+      const schedule = /^\/__akun\/dailyschedule(?:\/|$)/i.test(url.pathname);
+      const scheduler = env.AKUN_DAILY_SCHEDULE_HOST && targetUrl(env.AKUN_DAILY_SCHEDULE_HOST);
+      if (schedule !== (target === scheduler) || (schedule && /%|\\|\/\//.test(url.pathname)))
+        return json({ error: 'Target Daily Schedule tidak sesuai.' }, 403);
+      if (schedule) for (const key of ['user', 'roles', 'filter']) headers.delete(key);
+    }
     for (const key of ['host', 'cookie', 'origin', 'referer', 'x-akun-target', 'connection', 'content-length']) headers.delete(key);
     // Ngrok free tunnels show an interstitial HTML warning unless this header
     // is present. The backend contract expects JSON, so bypass that page.
@@ -161,7 +168,7 @@ async function route(request, env, assets) {
   const response = await assets(request);
   if (!response.headers.get('Content-Type')?.includes('text/html'))
     return new Response(response.body, { status: response.status, headers: protect(new Headers(response.headers)) });
-  const runtime = { mode: 'proxy', appMode: env.AKUN_APP_MODE === 'development' ? 'development' : 'production', proxyPrefix: '/__akun', proxyTargetHeader: 'x-akun-target', defaultHost: defaultApi(env.AKUN_API_HOST), allowedHosts: allowedHosts(env), dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || '', ai: { agentEnabled: agentReady(env) } };
+  const runtime = { mode: 'proxy', appMode: env.AKUN_APP_MODE === 'development' ? 'development' : 'production', proxyPrefix: '/__akun', proxyTargetHeader: 'x-akun-target', defaultHost: defaultApi(env.AKUN_API_HOST), allowedHosts: allowedHosts(env), schedulerSession: env.AKUN_DAILY_SCHEDULE_AUTH === 'session', dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || '', ai: { agentEnabled: agentReady(env) } };
   const nonce = crypto.randomUUID();
   const script = '<script>window.__AKUN_RUNTIME__=' + JSON.stringify(runtime).replaceAll('<', '\\u003c') + ';</script>';
   const html = security.nonceScripts((await response.text()).replace('<!--AKUN_RUNTIME-->', script), nonce);

@@ -114,12 +114,13 @@ export const CFG = {
    * nama kolom berqualifier. Halaman tetap memfilter ulang di browser.
    */
   dailySchedule: {
+    session: globalThis.window?.__AKUN_RUNTIME__?.schedulerSession === true,
     // Host service daily schedule. Berbeda dengan defaultHost (akun service).
     // Dipakai lewat opts.host, jadi di mode proxy serve.js request diteruskan ke
     // host ini lewat header x-akun-target, bukan ke host akun.
     defaultHost:
       globalThis.window?.__AKUN_RUNTIME__?.dailyScheduleHost ||
-      "http://192.168.100.210:9091",
+      "http://127.0.0.1:9092",
 
     // Timeout ping sengaja pendek supaya halaman tidak menggantung saat service mati.
     pingTimeoutMs: 6000,
@@ -130,7 +131,7 @@ export const CFG = {
     //   /dailyschedule/event/scheduled?_batch=5&_maxItems=1000&_scheduleday=20250331&Istatus=...
     batch: 5,
     maxItems: 1000,
-    scheduleDay: "20250331",
+    scheduleDay: new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Jakarta"}).format(new Date()).replaceAll("-", ""),
 
     /* Semua status yang dikenal ScheduledEventStatus (enum di
      * com.nasdaq.ncsd.dailyschedule.messages.ScheduledEventStatus).
@@ -172,7 +173,7 @@ export const CFG = {
 
     // Form wajib memilih tepat satu business service. Default terverifikasi:
     // id 1 = Core CSD service.
-    businessServiceId: 1,
+    businessServiceId: globalThis.window?.__AKUN_RUNTIME__?.schedulerSession ? "" : 1,
     businessService: "core csd service",
 
     /* Nama parameter khusus dari API daily schedule. */
@@ -200,7 +201,8 @@ export const CFG = {
     },
 
     notes: {
-      noAuth:
+      noAuth: globalThis.window?.__AKUN_RUNTIME__?.schedulerSession ?
+        "Daily Schedule Rust memvalidasi sesi iFinTrack dan hak akses pengguna melalui proxy." :
         "Semua endpoint daily schedule dipanggil TANPA header Authorization. " +
         "Service ini terpisah dari akunkeuangan-service-v2 dan tidak memakai JWT, " +
         "jadi token login tidak dikirim ke sana. Request tetap diawali auth:false " +
@@ -778,20 +780,20 @@ export const CFG = {
         {
           method: "GET",
           path: "/dailyschedule/ping",
-          auth: "none",
-          desc: "Gate halaman Daily Schedule. Hanya respons 2xx yang mengizinkan halaman dibuka. Semua /dailyschedule/** mengirim header user, roles, filter dari user login.",
+          auth: globalThis.window?.__AKUN_RUNTIME__?.schedulerSession ? "jwt" : "none",
+          desc: "Gate halaman Daily Schedule. Hanya respons 2xx yang mengizinkan halaman dibuka.",
           params:
-            "header: user=<USERNAME uppercase>, roles=ADMIN:USER, filter=Participant:AKN/<USERNAME>,EffectiveUserIdent:<id>,EffectiveUserAccountIdent:<id>,EffectivePermissionProfileIdent:<id>,IsAdmin:false",
+            globalThis.window?.__AKUN_RUNTIME__?.schedulerSession ? "Bearer melalui proxy jadwal tepercaya" : "header: user=<USERNAME uppercase>, roles=ADMIN:USER, filter=Participant:AKN/<USERNAME>,EffectiveUserIdent:<id>,EffectiveUserAccountIdent:<id>,EffectivePermissionProfileIdent:<id>,IsAdmin:false",
           returns: "body bebas (hanya status HTTP yang dipakai)",
         },
         {
           method: "GET",
           path: "/dailyschedule/event/scheduled",
-          auth: "none",
+          auth: globalThis.window?.__AKUN_RUNTIME__?.schedulerSession ? "jwt" : "none",
           desc: "Daftar scheduled event pada satu hari, difilter status dan business service.",
           params:
-            "query: _batch, _maxItems, _scheduleday, Istatus, _business_service (wajib satu ID; default 1)",
-          returns: "array ScheduledEventMsg",
+            "query: _batch, _maxItems, _scheduleday, Istatus, _business_service (pilih layanan yang tersedia)",
+          returns: "text/plain, descriptor lalu baris data dengan pemisah TAB",
           note:
             "Konvensi filter: <qualifier><columnName>. I = IN (nilai dipisah koma), " +
             "E dan _ = sama dengan, K = LIKE, N = NOT IN, L/G/l/g = perbandingan. " +
@@ -800,15 +802,15 @@ export const CFG = {
         {
           method: "GET",
           path: "/dailyschedule/business-services",
-          auth: "none",
+          auth: globalThis.window?.__AKUN_RUNTIME__?.schedulerSession ? "jwt" : "none",
           desc: "Daftar business service untuk mengisi form filter.",
           params: "-",
-          returns: "array BusinessServiceDefMsg { id, name, calendar }",
+          returns: "array { id, displayName, operatingDay }",
         },
         {
           method: "GET",
           path: "/dailyschedule/daily-schedule-event-actions",
-          auth: "none",
+          auth: globalThis.window?.__AKUN_RUNTIME__?.schedulerSession ? "jwt" : "none",
           desc: "Daftar action definition untuk membantu menampilkan metadata event.",
           params: "-",
           returns:
@@ -817,7 +819,7 @@ export const CFG = {
         {
           method: "GET",
           path: "/dailyschedule/scheduledEvent/{id}",
-          auth: "none",
+          auth: globalThis.window?.__AKUN_RUNTIME__?.schedulerSession ? "jwt" : "none",
           desc: "Mengambil objek ScheduledEvent lengkap sebelum trigger, force run, atau repeat.",
           params: "path: id",
           returns:
@@ -826,7 +828,7 @@ export const CFG = {
         {
           method: "POST",
           path: "/dailyschedule/scheduledEvent/triggerEvent",
-          auth: "none",
+          auth: globalThis.window?.__AKUN_RUNTIME__?.schedulerSession ? "jwt" : "none",
           desc: "Menjalankan event dengan operationType TRIGGER.",
           params: "JSON: ScheduledEventMsg lengkap; operationType=TRIGGER",
           returns: "respons service",
@@ -835,7 +837,7 @@ export const CFG = {
         {
           method: "POST",
           path: "/dailyschedule/scheduledEvent/triggerEvent/forcedRun",
-          auth: "none",
+          auth: globalThis.window?.__AKUN_RUNTIME__?.schedulerSession ? "jwt" : "none",
           desc: "Menjalankan paksa event dengan operationType FORCED_TRIGGER.",
           params:
             "JSON: ScheduledEventMsg lengkap; operationType=FORCED_TRIGGER",
@@ -845,7 +847,7 @@ export const CFG = {
         {
           method: "POST",
           path: "/dailyschedule/scheduledEvent/repeat",
-          auth: "none",
+          auth: globalThis.window?.__AKUN_RUNTIME__?.schedulerSession ? "jwt" : "none",
           desc: "Mengulang event pada scheduledTime baru.",
           params:
             "JSON: ScheduledEventMsg lengkap; operationType=null; scheduledTime ISO date-time",

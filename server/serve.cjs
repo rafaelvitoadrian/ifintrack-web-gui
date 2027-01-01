@@ -192,6 +192,12 @@ function normalizeHost(raw) {
 /* ----------------------------------------------------------- allowed hosts
  * Tanpa daftar ini server menjadi proxy terbuka: siapa pun yang dapat
  * menjangkaunya bisa membuka alamat di jaringan internal. */
+const schedulerHost = process.env.AKUN_DAILY_SCHEDULE_HOST
+  ? normalizeHost(process.env.AKUN_DAILY_SCHEDULE_HOST)
+  : "";
+const schedulerSession = process.env.AKUN_DAILY_SCHEDULE_AUTH === "session";
+if (schedulerSession && (!schedulerHost || schedulerHost === DEFAULT_API))
+  throw new Error("Set AKUN_DAILY_SCHEDULE_HOST to a dedicated scheduler URL");
 const ALLOWED_TARGETS = new Set(
   [
     "https://api-ifintrack.rafaelvito.online",
@@ -275,6 +281,9 @@ const RUNTIME_SNIPPET =
   JSON.stringify({
     mode: "proxy",
     appMode: APP_MODE,
+    defaultHost: DEFAULT_API,
+    dailyScheduleHost: schedulerHost,
+    schedulerSession,
     proxyPrefix: PROXY_PREFIX,
     proxyTargetHeader: TARGET_HEADER,
     ai: { agentEnabled: process.env.AKUN_MASTRA_ENABLED === "true" },
@@ -378,6 +387,11 @@ function proxy(req, res, url) {
     const targetBase = new URL(target);
     const basePath = targetBase.pathname.replace(/\/+$/, "");
     const requestPath = url.pathname.slice(PROXY_PREFIX.length);
+    const schedule = /^\/dailyschedule(?:\/|$)/i.test(requestPath);
+    if (schedulerSession && schedule !== (target === schedulerHost))
+      return sendJson(res, 403, { error: "Target Daily Schedule tidak sesuai." });
+    if (schedulerSession && schedule && /%|\\|\/\//.test(requestPath))
+      return sendJson(res, 400, { error: "Path tidak valid." });
     targetUrl = new URL(
       basePath + requestPath + (url.search || ""),
       targetBase.origin,
@@ -391,6 +405,10 @@ function proxy(req, res, url) {
     if (!HOP_BY_HOP.has(k.toLowerCase())) headers[k] = v;
   }
   // Preserve end-to-end auth and origin headers required by upstream services.
+  if (targetUrl.origin !== new URL(target).origin)
+    return sendJson(res, 403, { error: "Origin tujuan tidak sesuai." });
+  if (schedulerSession && target === schedulerHost)
+    for (const key of ["user", "roles", "filter"]) delete headers[key];
   headers.host = targetUrl.host;
   Object.assign(headers, ngrokHeaders(targetUrl));
 
@@ -406,6 +424,10 @@ function proxy(req, res, url) {
 
   const started = Date.now();
   const upstream = client.request(options, (upRes) => {
+    if (schedulerSession && target === schedulerHost && upRes.statusCode >= 300 && upRes.statusCode < 400) {
+      upRes.resume();
+      return sendJson(res, 502, { error: "Redirect Daily Schedule ditolak." });
+    }
     const outHeaders = {};
     for (const [k, v] of Object.entries(upRes.headers)) {
       if (/^(transfer-encoding|set-cookie|access-control-.*)$/i.test(k))

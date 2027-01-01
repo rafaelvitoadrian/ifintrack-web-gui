@@ -164,3 +164,27 @@ test("Tebby receives raw attachment bytes, removes unreadable drafts and limits 
     ["/__akun/agent/threads/thread/attachments/doc", "DELETE"],
   ]);
 });
+
+test("DailySchedule Rust pins session requests to the scheduler and drops client identity hints", async (t) => {
+  const env = {
+    AKUN_DAILY_SCHEDULE_HOST: "https://scheduler.example",
+    AKUN_DAILY_SCHEDULE_AUTH: "session",
+    AKUN_API_HOST: "https://api.example",
+  };
+  let hits = 0;
+  mock(t, async (url, opts) => {
+    hits++;
+    assert.equal(url, "https://scheduler.example/dailyschedule/ping");
+    assert.equal(opts.headers.get("authorization"), "Bearer test");
+    for (const name of ["user", "filter", "roles"]) assert.equal(opts.headers.has(name), false);
+    assert.equal(opts.redirect, "manual");
+    return new Response("pong");
+  });
+  const send = (host, path) => handleRequest(new Request("https://ui.example/__akun/" + path, {
+    headers: { authorization: "Bearer test", "x-akun-target": host, user: "spoof", roles: "ADMIN", filter: "all" },
+  }), env);
+  assert.equal((await send(env.AKUN_API_HOST, "dailyschedule/ping")).status, 403);
+  assert.equal((await send(env.AKUN_DAILY_SCHEDULE_HOST, "internal/claim")).status, 403);
+  assert.equal(await (await send(env.AKUN_DAILY_SCHEDULE_HOST, "dailyschedule/ping")).text(), "pong");
+  assert.equal(hits, 1);
+});

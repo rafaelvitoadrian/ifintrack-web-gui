@@ -1,12 +1,17 @@
 import { defineConfig, loadEnv } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 
-function akunRuntime(agentEnabled) {
+function akunRuntime(agentEnabled, env) {
   return {
     name: "akun-runtime",
     apply: "serve",
     transformIndexHtml(html) {
-      const runtime = `<script>window.__AKUN_RUNTIME__={mode:"proxy",appMode:"development",proxyPrefix:"/__akun",proxyTargetHeader:"x-akun-target",ai:{agentEnabled:${agentEnabled}}};<\/script>`;
+      const schedule = JSON.stringify({
+        dailyScheduleHost: env.AKUN_DAILY_SCHEDULE_HOST || "",
+        schedulerSession: env.AKUN_DAILY_SCHEDULE_AUTH === "session",
+        defaultHost: env.AKUN_API_HOST,
+      }).replaceAll("<", "\\u003c");
+      const runtime = `<script>window.__AKUN_RUNTIME__={...${schedule},mode:"proxy",appMode:"development",proxyPrefix:"/__akun",proxyTargetHeader:"x-akun-target",ai:{agentEnabled:${agentEnabled}}};<\/script>`;
       return html.replace("<!--AKUN_RUNTIME-->", runtime);
     },
   };
@@ -17,7 +22,7 @@ export default defineConfig(({ mode }) => {
   const proxyTarget = env.AKUN_DEV_PROXY || "http://127.0.0.1:5187";
 
   return {
-    plugins: [akunRuntime(env.AKUN_MASTRA_ENABLED === "true"), tailwindcss()],
+    plugins: [akunRuntime(env.AKUN_MASTRA_ENABLED === "true", env), tailwindcss()],
     server: {
       host: "127.0.0.1",
       port: 5186,

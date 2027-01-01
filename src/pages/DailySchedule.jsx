@@ -66,7 +66,7 @@ export default function DailySchedule() {
       {connectionOpen && (
         <Panel title="Koneksi service">
           <div className="panel-body">
-            <Form
+            {DS.session ? <p>Server jadwal dikelola oleh administrator. Sesi iFinTrack digunakan untuk mengakses jadwal.</p> : <Form
               permission="dailyschedule"
               fields={[
                 {
@@ -84,7 +84,7 @@ export default function DailySchedule() {
                 gate.reload();
                 notify("Host jadwal disimpan.");
               }}
-            />
+            />}
           </div>
         </Panel>
       )}
@@ -155,7 +155,7 @@ function ScheduleWorkspace({ ping }) {
   useEffect(() => {
     if (!metadata.data) return;
     const services = metadata.data.services;
-    const match =
+    const match = DS.session ? services[0] :
       services.find(
         (item) => String(item.id) === String(DS.businessServiceId),
       ) ||
@@ -166,8 +166,9 @@ function ScheduleWorkspace({ ping }) {
       ) ||
       services[0];
     const businessService = String(match?.id ?? DS.businessServiceId);
-    setFilter((previous) => ({ ...previous, businessService }));
-    setApplied((previous) => ({ ...previous, businessService }));
+    const day = match?.operatingDay || dashDate(DS.scheduleDay);
+    setFilter((previous) => ({ ...previous, businessService, day }));
+    setApplied((previous) => ({ ...previous, businessService, day }));
     setMetadataReady(true);
   }, [metadata.data]);
   const resource = useResource(
@@ -198,8 +199,14 @@ function ScheduleWorkspace({ ping }) {
       }
     },
     [applied],
-    metadataReady && !cleared,
+    metadataReady && !cleared && !!applied.businessService,
   );
+  const [refreshUntil, setRefreshUntil] = useState(0);
+  useEffect(() => {
+    if (!DS.session || resource.loading || refreshUntil <= Date.now()) return;
+    const timer = setTimeout(resource.reload, 1250);
+    return () => clearTimeout(timer);
+  }, [refreshUntil, resource.loading, resource.reload]);
   const all = resource.data || [];
   const visible = sortRows(
     applyBusinessServiceFilter(all, applied.businessService).visible.filter(
@@ -367,6 +374,7 @@ function ScheduleWorkspace({ ping }) {
               "REPEAT",
             );
             resource.reload();
+            setRefreshUntil(Date.now() + 5000);
             notify("Repeat berhasil dikirim.");
           },
         });
@@ -389,6 +397,7 @@ function ScheduleWorkspace({ ping }) {
           operation,
         );
         resource.reload();
+        setRefreshUntil(Date.now() + 5000);
         notify("Aksi event berhasil dikirim.");
       }
     } catch (failure) {
@@ -514,13 +523,13 @@ function ScheduleWorkspace({ ping }) {
                     onSelect: () => run(row, "TRIGGER"),
                   },
                 can("dailyschedule", "approve") &&
-                  String(row.status).toUpperCase() === "AWAITING_TRIGGER" && {
+                  ["AWAITING_TRIGGER", "PENDING_DEPENDENCIES"].includes(String(row.status).toUpperCase()) && {
                     label: "Force run",
                     danger: true,
                     onSelect: () => run(row, "FORCED_TRIGGER"),
                   },
                 can("dailyschedule", "initiate") &&
-                  String(row.status).toUpperCase() === "DONE" && {
+                  ["DONE", "FAILED"].includes(String(row.status).toUpperCase()) && {
                     label: "Repeat",
                     onSelect: () => run(row, "REPEAT"),
                   },
@@ -592,10 +601,11 @@ function ScheduleWorkspace({ ping }) {
               <select
                 value={filter.businessService}
                 onChange={(event) =>
-                  update({ businessService: event.target.value })
+                  update({ businessService: event.target.value, day: services.find(item => String(item.id) === event.target.value)?.operatingDay || filter.day })
                 }
               >
-                {!services.some(
+                {DS.session && services.length === 0 && <option value="">Tidak ada layanan yang dapat diakses</option>}
+                {!DS.session && !services.some(
                   (item) => String(item.id) === String(DS.businessServiceId),
                 ) && (
                   <option value={DS.businessServiceId}>
