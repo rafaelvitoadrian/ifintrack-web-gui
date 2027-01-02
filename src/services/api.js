@@ -296,7 +296,16 @@ async function request(method, path, opts = {}) {
   const url = buildUrl(path + buildQuery(opts.query), host);
   const headers = Object.assign({}, targetHeaders(host), opts.headers || {});
   if (isDailySchedulePath(path)) {
-    Object.assign(headers, await dailyScheduleHeaders());
+    if (CFG.dailySchedule.session) {
+      if (!isProxyMode() || !RUNTIME.dailyScheduleHost ||
+          normalizeHost(host) !== normalizeHost(RUNTIME.dailyScheduleHost) ||
+          normalizeHost(Store.getHost()) !== normalizeHost(CFG.defaultHost))
+        throw new ApiError("Gunakan server akun dan jadwal yang dikonfigurasi pengelola.");
+      if (!requestToken) throw new ApiError("Silakan masuk terlebih dahulu.");
+      headers.Authorization = "Bearer " + requestToken;
+      if (method === "POST" && globalThis.crypto?.randomUUID)
+        headers["Idempotency-Key"] = crypto.randomUUID();
+    } else Object.assign(headers, await dailyScheduleHeaders());
   }
   let body;
 
@@ -347,6 +356,7 @@ async function request(method, path, opts = {}) {
       body,
       signal: controller.signal,
       credentials: "omit",
+      redirect: isDailySchedulePath(path) ? "error" : "follow",
       cache: "no-store",
     });
     text = await response.text();
@@ -1186,7 +1196,7 @@ const API = {
       Object.assign(
         {
           host,
-          auth: false, // service ini tidak memakai JWT
+          auth: false, // token scheduler ditangani terpisah oleh request()
           timeout: CFG.dailySchedule.pingTimeoutMs,
         },
         opts,

@@ -2,7 +2,7 @@
 
 ## Konfigurasi produksi
 
-- Frontend di https://fintrack-new-gen.pages.dev menggunakan Pages Functions. Setel `AKUN_API_HOST` ke `https://api-ifintrack.rafaelvito.online`. Alamat ini juga menjadi nilai awal jika variabel kosong atau masih menunjuk ke LAN lama.
+- Frontend di https://fintrack-new-gen.pages.dev menggunakan Pages Functions. Pages menggunakan API Railway iFinTrack dan Daily Schedule dengan satu sesi jika host kosong atau masih mengarah ke tunnel lama. Lihat [konfigurasi jadwal](docs/dailyschedule-rust.md).
 - Situs hanya meneruskan permintaan ke backend produksi, `AKUN_API_HOST`, dan `AKUN_DAILY_SCHEDULE_HOST`. Untuk mengizinkan backend lain, isi `AKUN_ALLOWED_BACKENDS` dengan alamat lengkap yang dipisahkan koma, misalnya `https://dev-ifintrack.rafaelvito.online`. Alamat di luar daftar ditolak dengan status 403.
 - Halaman dikirim dengan Content-Security-Policy, HSTS, dan larangan tampil di dalam situs lain. Skrip inline di `index.html` diberi nonce otomatis; skrip atau sambungan ke domain lain perlu ditambahkan di `server/security-headers.js`. Jawaban API dan Tebby yang diteruskan situs juga diberi kebijakan `sandbox`, supaya tidak pernah berjalan sebagai halaman situs ini.
 - Tebby (server Mastra) adalah satu-satunya AI di situs ini. Chat lama beserta alamat `/__akun/ai/*` sudah dihapus dan dijawab 404. Situs tidak membaca kunci atau model AI lagi, jadi semua Secret `AKUN_AI_*` di project Pages boleh dihapus.

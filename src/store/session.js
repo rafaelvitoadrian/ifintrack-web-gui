@@ -12,6 +12,8 @@ export const defaults = {
 };
 const listeners = new Set();
 const read = (key) => {
+  if (key === "dailyScheduleHost" && CFG.dailySchedule.session)
+    return defaults.dailyScheduleHost;
   try {
     return globalThis.localStorage?.getItem("fintrack." + key) ?? defaults[key];
   } catch {
@@ -31,6 +33,8 @@ export const subscribe = (listener) => {
   return () => listeners.delete(listener);
 };
 export function updateSession(patch) {
+  if (CFG.dailySchedule.session && "dailyScheduleHost" in patch)
+    patch = { ...patch, dailyScheduleHost: defaults.dailyScheduleHost };
   state = { ...state, ...patch };
   Object.entries(patch).forEach(([key, value]) => {
     try {
