@@ -768,11 +768,24 @@ test("financial View keeps dashboard and transaction details without create or e
   ).toHaveCount(0);
 });
 
+test("upload is not offered without the grant the server asks for", async ({
+  page,
+}) => {
+  await setup(page, { grants: { FileUpload: "Approve" } });
+  await expect(
+    page.getByRole("button", { name: "Upload File", exact: true }),
+  ).toHaveCount(0);
+});
+
 test("View-only upload and integration hide mutation controls", async ({
   page,
 }) => {
   const { requests } = await setup(page, {
-    grants: { FileUpload: "View", Integration: "View" },
+    grants: {
+      FileUpload: "View",
+      Integration: "View",
+      UserAccount: "Approve",
+    },
   });
   await nav(page, "Upload File");
   await expect(

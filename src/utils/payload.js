@@ -211,8 +211,7 @@ function profileReferences(profiles = [], { inline = false, ownerId } = {}) {
 
 /**
  * POST /api/v2/user
- * Password dikirim plaintext; UserPersister.createUsers() yang meng-hash
- * (SHA-1) plus membuat salt & pwdHash.
+ * Password dikirim lewat HTTPS; backend yang meng-hash (Argon2id).
  */
 function userCreate(v = {}) {
   const password = v.password == null ? "" : String(v.password);
