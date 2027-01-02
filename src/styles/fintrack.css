@@ -302,13 +302,6 @@ html:has(.terminal[data-theme="dark"]) {
   top: 10px;
   font-size: 12px;
 }
-.fin-topbar .search-results {
-  border-radius: 12px;
-  top: 49px;
-}
-.fin-topbar .search-results .button {
-  justify-content: flex-start;
-}
 .fin-topbar .topbar-actions {
   align-items: center;
   gap: 15px;
@@ -826,6 +819,10 @@ html:has(.terminal[data-theme="dark"]) {
   }
   .fin-workbar .fin-context-actions {
     order: 0;
+  }
+  /* One open page: its "+" shares the row with the pocket. */
+  .fin-workbar:not(:has(.tab + .tab)) {
+    flex-wrap: nowrap;
   }
   .fin-workbar .fin-tabs:has(.tab + .tab) {
     order: 1;

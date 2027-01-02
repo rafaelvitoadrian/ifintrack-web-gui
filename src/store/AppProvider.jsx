@@ -27,6 +27,7 @@ import {
   permissionIndex,
 } from "../utils/permissions.js";
 import { Icon } from "../components/Icon.jsx";
+import { errorText } from "../utils/errors.js";
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -91,7 +92,13 @@ export function AppProvider({ children }) {
   );
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   const notify = useCallback(
-    (message, tone = "success") => setNotice({ message, tone, id: Date.now() }),
+    (message, tone = "success", brief = tone !== "danger") =>
+      setNotice({
+        message: message instanceof Error ? errorText(message) : message,
+        tone,
+        brief,
+        id: Date.now(),
+      }),
     [],
   );
   // `endSession` also ends the session on the server, for a user who leaves.
@@ -132,16 +139,32 @@ export function AppProvider({ children }) {
   useEffect(
     () =>
       API.onValidation((error) =>
-        notify(error.validation.join("\n"), "danger"),
+        // The form that was refused keeps the message; this is only a pointer.
+        notify(error.validation.join("\n"), "danger", true),
       ),
     [notify],
   );
+  // The last net under every button: no failure may pass in silence.
+  useEffect(() => {
+    const rejected = ({ reason }) => {
+      if (reason instanceof Error && reason.name !== "AbortError")
+        notify(reason, "danger");
+    };
+    window.addEventListener("unhandledrejection", rejected);
+    return () => window.removeEventListener("unhandledrejection", rejected);
+  }, [notify]);
+  // Back online: load what could not be loaded.
+  useEffect(() => {
+    window.addEventListener("online", refresh);
+    return () => window.removeEventListener("online", refresh);
+  }, [refresh]);
   useEffect(() => {
     setLogs([]);
     setLastReplay(null);
   }, [session.token, session.host]);
   useEffect(() => {
-    if (!notice) return;
+    // A failure stays until it is read: closed, or replaced by a later notice.
+    if (!notice?.brief) return;
     const timer = setTimeout(
       () => setNotice(null),
       notice.tone === "success" ? 4000 : 12000,

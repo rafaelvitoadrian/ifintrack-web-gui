@@ -122,7 +122,7 @@ export default function Accounts() {
         },
       });
     } catch (error) {
-      notify(error.message, "danger");
+      notify(error, "danger");
     }
   }
   const opened = useRef(false);
@@ -245,7 +245,7 @@ export default function Accounts() {
         title="Kantong saya"
         actions={
           <span className="result-count" role="status">
-            {rows.length} kantong
+            {accounts.data && `${rows.length} kantong`}
           </span>
         }
       >

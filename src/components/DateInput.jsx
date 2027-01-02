@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { DayPicker } from "react-day-picker";
 import { id as localeId } from "react-day-picker/locale";
 import "react-day-picker/style.css";
+import { useAnchored } from "../hooks/useAnchored.js";
 
 const pad = (value) => String(value).padStart(2, "0");
 const dateValue = (day) =>
@@ -75,27 +76,9 @@ export function DateInput({
     setOpen(false);
     if (restoreFocus) trigger.current?.focus();
   }, []);
-  const position = useCallback(() => {
-    if (!wrapper.current || !panel.current) return;
-    const rect = wrapper.current.getBoundingClientRect();
-    const width = Math.min(320, window.innerWidth - 24);
-    const height = panel.current.offsetHeight;
-    const top =
-      rect.bottom + 8 + height <= window.innerHeight - 12
-        ? rect.bottom + 8
-        : Math.max(12, rect.top - height - 8);
-    Object.assign(panel.current.style, {
-      width: width + "px",
-      left:
-        Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)) +
-        "px",
-      top: top + "px",
-    });
-  }, []);
+  useAnchored(wrapper, panel, open, { width: 332, minHeight: Infinity });
   useEffect(() => {
-    if (!open) return;
-    position();
-    const frame = requestAnimationFrame(position);
+    if (!open || nativePopover) return;
     const outside = (event) => {
       if (
         !panel.current?.contains(event.target) &&
@@ -103,16 +86,9 @@ export function DateInput({
       )
         close();
     };
-    window.addEventListener("resize", position);
-    document.addEventListener("scroll", position, true);
-    if (!nativePopover) document.addEventListener("pointerdown", outside);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", position);
-      document.removeEventListener("scroll", position, true);
-      document.removeEventListener("pointerdown", outside);
-    };
-  }, [open, position, close, nativePopover]);
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open, close, nativePopover]);
   useEffect(() => {
     if (disabled || readOnly) close();
   }, [disabled, readOnly, close]);

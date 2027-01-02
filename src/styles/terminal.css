@@ -328,6 +328,8 @@ th button {
   text-transform: inherit;
   color: inherit;
   text-align: inherit;
+  /* The whole heading sorts, not only its letters. */
+  min-height: var(--control-compact);
 }
 td {
   vertical-align: middle;
@@ -653,23 +655,6 @@ summary {
   right: 10px;
   top: 8px;
   color: var(--muted);
-}
-.search-results {
-  position: absolute;
-  top: 40px;
-  left: 0;
-  right: 0;
-  min-width: 240px;
-  z-index: 30;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  padding: 8px;
-  display: grid;
-  gap: 4px;
-  box-shadow: var(--shadow-small);
-}
-.search-results .button {
-  text-align: left;
 }
 .context-bar {
   display: flex;
@@ -1246,7 +1231,6 @@ summary {
 .ai-drawer {
   box-shadow: var(--shadow-large);
 }
-.search-results,
 .toast,
 .log-drawer {
   box-shadow: var(--shadow-small);
@@ -1400,9 +1384,13 @@ html:has(.terminal[data-theme="light"]) { scrollbar-color: #9aaaba #edf1f5; }
 .terminal select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @supports (appearance: base-select) {
   .terminal select, .terminal select::picker(select) { appearance: base-select; }
-  .terminal select { align-items: center; gap: 10px; }
-  .terminal select::picker-icon { content: "⌄"; color: var(--muted); font-size: 15px; font-weight: 600; transition: transform 150ms ease; }
-  .terminal select:open::picker-icon { transform: rotate(180deg); color: var(--accent); }
+  /* The arrow lies over the end of the field on the same surface, so that a
+     choice too long for it fades out instead of running through the arrow. */
+  .terminal select { position: relative; align-items: center; padding-right: 34px; }
+  .terminal select::picker-icon { content: "⌄"; position: absolute; inset: 0 0 0 auto; width: 30px; padding-right: 10px; display: flex; align-items: center; justify-content: flex-end; background: inherit; border-radius: inherit; mask-image: linear-gradient(to right, transparent, #000 8px); color: var(--muted); font-size: 15px; font-weight: 600; pointer-events: none; }
+  .terminal select:open::picker-icon { color: var(--accent); }
+  /* Months, years and hours always fit. */
+  .terminal .date-popover select::picker-icon { background: none; mask-image: none; }
   .terminal select::picker(select) {
     color: var(--text);
     background: var(--panel);
@@ -1413,8 +1401,10 @@ html:has(.terminal[data-theme="light"]) { scrollbar-color: #9aaaba #edf1f5; }
     padding: 5px;
     margin-block: 6px;
     min-width: anchor-size(width);
-    max-width: min(520px, calc(100vw - 24px));
-    max-height: min(320px, 55dvh);
+    max-width: min(520px, calc(100% - 10px));
+    /* 100%: the room beside the field where it opens. */
+    max-height: min(320px, calc(100% - 20px));
+    overscroll-behavior: contain;
     overflow: auto;
     opacity: 0;
     transform: translateY(-4px);
@@ -1423,7 +1413,7 @@ html:has(.terminal[data-theme="light"]) { scrollbar-color: #9aaaba #edf1f5; }
   }
   .terminal select:open::picker(select) { opacity: 1; transform: translateY(0); }
   @starting-style { .terminal select:open::picker(select) { opacity: 0; transform: translateY(-4px); } }
-  .terminal select option { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 8px 12px; border-radius: 4px; background: var(--panel); color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
+  .terminal select option { display: flex; align-items: center; gap: 10px; min-height: var(--control); padding: 8px 12px; border-radius: 4px; background: var(--panel); color: var(--text); font-size: var(--control-text); line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
   .terminal select option:hover, .terminal select option:focus { background: var(--hover); outline: none; }
   .terminal select option:checked { background: var(--control-tint); color: var(--accent); font-weight: 600; }
   .terminal select option::checkmark { order: 1; margin-left: auto; color: var(--accent); }
@@ -1491,7 +1481,7 @@ html:has(.terminal[data-theme="light"]) { scrollbar-color: #9aaaba #edf1f5; }
 .date-popover tbody tr:nth-child(n) { background: transparent; }
 .date-popover .rdp-month_caption { height: 36px; font-size: 13px; font-weight: 500; }
 .date-popover .rdp-dropdowns { gap: 2px; }
-.date-popover .calendar-caption-select { width: auto; min-height: 30px; max-width: 112px; padding: 3px 7px; font-size: 12px; font-family: var(--sans); background: var(--raised); border: 1px solid var(--line); border-radius: 5px; box-shadow: none; transform: none; }
+.date-popover .calendar-caption-select { width: auto; min-height: 30px; max-width: 112px; padding-block: 3px; padding-left: 7px; font-size: 12px; font-family: var(--sans); background: var(--raised); border: 1px solid var(--line); border-radius: 5px; box-shadow: none; transform: none; }
 .date-popover select:focus-visible { transform: none; box-shadow: none; }
 .date-popover .rdp-dropdown_root { padding: 4px; border-radius: 4px; }
 .date-popover .rdp-dropdown_root:hover { background: var(--hover); }
@@ -1501,7 +1491,7 @@ html:has(.terminal[data-theme="light"]) { scrollbar-color: #9aaaba #edf1f5; }
 .date-popover .rdp-chevron { width: 16px; height: 16px; }
 .date-time-row { display: flex; gap: 8px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
 .date-time-row > span:first-child { flex: 1; color: var(--muted); font-size: 12px; }
-.date-time-row select { width: 64px; box-shadow: none; font-family: var(--mono); }
+.date-time-row select { width: 76px; box-shadow: none; font-family: var(--mono); }
 .date-popover-footer { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--raised); }
 .date-popover-footer button { padding: 5px 8px; border: 0; border-radius: 4px; background: transparent; font-size: 12px; color: var(--muted); }
 .date-popover-footer button:hover:not(:disabled) { background: var(--hover); color: var(--text); }

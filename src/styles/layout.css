@@ -274,7 +274,11 @@
     ) {
     display: none;
   }
-  /* The whole row opens the record; editing continues from there. */
+  /* The whole row opens the record; editing continues from there. The row must
+     hold the stretched target, or it covers the page. */
+  :is(tr, li):has(.row-link) {
+    position: relative;
+  }
   :is(tr, li):has(.row-link) .row-link::after {
     content: "";
     position: absolute;

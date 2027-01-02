@@ -126,7 +126,7 @@
     input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
     select,
     textarea,
-    .ops-multi > summary
+    .ops-multi
   ) {
   min-height: var(--control);
   border: 1px solid var(--control-line);
@@ -238,7 +238,7 @@
 /* A record's name opens the record. */
 .row-link,
 .ops-cell-button {
-  padding: 0;
+  padding: 2px 0;
   border: 0;
   background: none;
   color: var(--text);
@@ -250,6 +250,7 @@
 }
 .ops-cell-button {
   min-height: var(--control-compact);
+  min-width: var(--control-compact);
   color: var(--accent);
 }
 @media (hover: hover) {
@@ -274,7 +275,7 @@
 
 /* Date picker: one sheet of seven equal columns at any width. */
 .terminal .date-popover {
-  width: min(332px, calc(100vw - 12px));
+  scroll-padding-bottom: calc(var(--control) + 20px);
   border: 1px solid var(--line);
   border-radius: 14px;
   overscroll-behavior: contain;
@@ -311,13 +312,13 @@
 }
 .terminal .date-popover .calendar-caption-select {
   min-height: var(--control);
-  max-width: 118px;
-  padding: 0 26px 0 10px;
+  max-width: 126px;
+  padding: 0 34px 0 10px;
   border-radius: var(--control-radius);
 }
 .terminal .date-popover .calendar-caption-select + .calendar-caption-select,
 .terminal .date-popover .rdp-dropdowns > :nth-child(2):is(select) {
-  max-width: 86px;
+  max-width: 92px;
 }
 .terminal .date-popover .rdp-day_button {
   font-size: 14px;
@@ -365,8 +366,86 @@
   }
 }
 
-.ops-multi > summary > svg {
+.ops-multi > svg {
   flex: none;
+}
+
+/* A list that opens from a control: filters, row menus and search results. */
+.popup {
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-large);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.popup[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  /* Shown once it has its place, see useAnchored. */
+  opacity: 0;
+}
+.popup[data-placed] {
+  opacity: 1;
+}
+.popup .button.quiet:not(.danger) {
+  color: var(--text);
+}
+:is(.ops-row-menu, .search-results) > .button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+.search-results {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: calc(100dvh - 90px);
+}
+.search-results > .button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A failed request: what happened, then the way out. */
+.terminal .error-box {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  border-color: var(--negative);
+}
+.terminal .error-box > * {
+  margin: 0;
+  max-width: 100%;
+}
+.terminal .error-box > small {
+  color: var(--muted);
+}
+.terminal .panel > .error-box {
+  margin: 16px;
+}
+
+/* Shown in place of a part that failed. */
+.error-boundary {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 24px;
+}
+.terminal.error-page {
+  min-height: 100dvh;
+  align-content: center;
+  justify-content: center;
+}
+.error-page > p {
+  max-width: 52ch;
 }
 /* The chat box is one field: its text and language carry no frame of their own. */
 .terminal .chat-input-shell :is(textarea, .chat-language) {

@@ -245,7 +245,7 @@ function ScheduleWorkspace({ ping }) {
       event = await API.getDailyScheduleEvent(row.id);
       setDetails((previous) => ({ ...previous, [row.id]: event }));
     } catch (failure) {
-      notify(failure.message, "danger");
+      notify(failure, "danger");
       return;
     } finally {
       detailRequest.current = false;
@@ -401,7 +401,7 @@ function ScheduleWorkspace({ ping }) {
         notify("Aksi event berhasil dikirim.");
       }
     } catch (failure) {
-      notify(failure.message, "danger");
+      notify(failure, "danger");
     } finally {
       setBusyId(null);
     }

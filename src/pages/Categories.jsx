@@ -152,7 +152,7 @@ export default function Categories() {
         className="category-list"
         actions={
           <span className="result-count" role="status">
-            {filtered.length} kategori
+            {resource.data && `${filtered.length} kategori`}
           </span>
         }
       >

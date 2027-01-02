@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { API } from "../services/api.js";
 import { agentEnabled, readQuickEntry } from "../services/finance-agent.js";
 import { useApp } from "../store/AppProvider.jsx";
+import { errorText } from "../utils/errors.js";
 import { fmtMoney } from "../utils/format.js";
 import { entryDate, transactionPayload } from "../utils/transactions.js";
 import { DateInput } from "./DateInput.jsx";
@@ -100,7 +101,7 @@ function QuickEntry({ categories, close }) {
       setFailure(
         Object.assign(
           new Error(
-            `${saved ? `${saved} transaksi tersimpan, ${left.length} belum. ` : ""}${error.message}`,
+            `${saved ? `${saved} transaksi tersimpan, ${left.length} belum. ` : ""}${errorText(error)}`,
           ),
           {
             status: error.status,

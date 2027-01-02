@@ -1,3 +1,4 @@
+import { readable, statusText } from "../utils/errors.js";
 import { CFG } from "./config.js";
 import { assertRequestPermission } from "./authorization.js";
 import { Payload } from "../utils/payload.js";
@@ -174,7 +175,7 @@ async function dailyScheduleHeaders() {
 
 /* ---------------- Error ---------------- */
 class ApiError extends Error {
-  constructor(message, { status, body, url, method, headers, hint } = {}) {
+  constructor(message, { status, body, url, method, headers, hint, detail } = {}) {
     super(message);
     this.name = "ApiError";
     this.status = status || 0;
@@ -185,6 +186,8 @@ class ApiError extends Error {
     this.isNetwork = !status;
     // Petunjuk spesifik (bukan tebakan umum) yang ditampilkan errorBlock.
     this.hint = hint || null;
+    // Untuk pengembang; tidak tampil di situs produksi.
+    this.detail = detail || null;
   }
 }
 
@@ -221,24 +224,11 @@ function extractMessage(payload, status, method, path) {
     return "Perubahan ditolak. Periksa data duplikat, data yang masih digunakan, atau administrator terakhir.";
   if (status === 400 && path === CFG.paths.changeUserPassword)
     return "Periksa password saat ini dan pastikan password baru minimal 12 karakter.";
-  if (payload && typeof payload === "object") {
-    if (payload.error) return String(payload.error);
-    if (payload.message) return String(payload.message);
-    if (payload.detail) return String(payload.detail);
-    if (typeof payload.response === "string") return payload.response;
-  }
-  if (typeof payload === "string" && payload.trim()) {
-    const t = payload.trim();
-    if (t.length < 300) return t;
-    return t.slice(0, 300) + "…";
-  }
-  if (status === 401)
-    return "Unauthorized. Token tidak ada / kedaluwarsa / host salah.";
-  if (status === 403) return "Forbidden. Endpoint ini butuh role khusus.";
-  if (status === 404) return `Not found: ${method} ${path}`;
-  if (status === 405) return `Method not allowed: ${method} ${path}`;
-  if (status >= 500) return `Server error (${status}) pada ${method} ${path}`;
-  return `Request gagal (${status})`;
+  const given =
+    payload && typeof payload === "object"
+      ? [payload.message, payload.detail, payload.response, payload.error]
+      : [payload];
+  return given.map(readable).find(Boolean) || statusText(status);
 }
 
 function validationMessages(payload, status) {
@@ -365,12 +355,23 @@ async function request(method, path, opts = {}) {
     if (err.code === "FRONTEND_PERMISSION_DENIED") throw err;
     if (opts.signal?.aborted) throw err;
     const aborted = err && err.name === "AbortError";
-    const message = aborted
-      ? `Permintaan dihentikan atau timeout ${Math.round(timeoutMs / 1000)} detik ke ${normalizeHost(host)}. Untuk operasi tulis, periksa data sebelum mengulang.`
-      : isProxyMode()
-        ? `Tidak bisa menghubungi ${normalizeHost(host)} melalui proxy UI. Pastikan service hidup di host tersebut.`
-        : `Tidak bisa menghubungi ${normalizeHost(host)}. Kalau service hidup, ini kemungkinan besar masalah CORS - jalankan UI lewat \`node ui/serve.js\`.`;
-    const apiError = new ApiError(message, { status: 0, url, method });
+    const offline = globalThis.navigator?.onLine === false;
+    const message =
+      (offline
+        ? "Tidak ada koneksi internet. Sambungkan perangkat Anda, lalu coba lagi."
+        : aborted
+          ? "Server terlalu lama menjawab. Coba lagi beberapa saat lagi."
+          : "Server tidak dapat dihubungi. Periksa koneksi Anda, lalu coba lagi.") +
+      // The request may have arrived even though its answer did not.
+      (method === "GET" || offline || path === CFG.loginV2Path
+        ? ""
+        : " Perubahan mungkin sudah tersimpan; periksa datanya sebelum mengulang.");
+    const apiError = new ApiError(message, {
+      status: 0,
+      url,
+      method,
+      detail: `${normalizeHost(host)} tidak menjawab${aborted ? ` dalam ${Math.round(timeoutMs / 1000)} detik` : ""}.${isProxyMode() ? "" : " Jika service hidup, periksa CORS atau jalankan UI lewat proxy."}`,
+    });
     emit({
       method,
       path,
@@ -412,7 +413,7 @@ async function request(method, path, opts = {}) {
       /^\s*<!doctype\s+html|^\s*<html\b/i.test(text))
   )
     formatError =
-      "Server mengembalikan halaman HTML, bukan data API. Periksa URL server dan konfigurasi proxy/ngrok.";
+      "Server mengirim halaman HTML, bukan data. Periksa alamat server, lalu coba lagi.";
   if (!opts.raw && response.ok && formatError) {
     emit({
       method,
@@ -606,7 +607,13 @@ function rowsOf(data) {
         if (nested.length) return nested;
       }
     }
-    if (!Object.keys(data).length) return [];
+    // `{}`, `{ data: null }` and `{ data: {} }` are empty lists, not a row.
+    const empty = (value) =>
+      value == null ||
+      value === "" ||
+      (typeof value === "object" && !Object.keys(value).length);
+    if (Object.entries(data).every(([k, v]) => keys.includes(k) && empty(v)))
+      return [];
     return [data];
   }
   return [];
@@ -858,8 +865,8 @@ const API = {
       const res = await get(CFG.paths.akunList, opts);
       return rowsOf(res.data).map(normalizeAccountDto).filter(Boolean);
     } catch (err) {
-      if (err && err.status === 500 && !err.hint)
-        err.hint = CFG.notes.akunList500;
+      if (err && err.status === 500 && !err.detail)
+        err.detail = CFG.notes.akunList500;
       throw err;
     }
   },
@@ -985,7 +992,9 @@ const API = {
         ...opts,
         query: { idAkun, date },
       });
-      return rowsOf(res.data);
+      return rowsOf(res.data).filter((row) =>
+        ["week", "month"].includes(row.period),
+      );
     } catch (error) {
       if ([404, 405].includes(error.status)) return [];
       throw error;

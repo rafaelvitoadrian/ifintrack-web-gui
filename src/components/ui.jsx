@@ -11,6 +11,8 @@ import { CFG } from "../services/config.js";
 import { Icon } from "./Icon.jsx";
 import { DateInput } from "./DateInput.jsx";
 import { useApp } from "../store/AppProvider.jsx";
+import { errorText } from "../utils/errors.js";
+import { ErrorBoundary } from "./ErrorBoundary.jsx";
 
 export const visibleDataKey = (key) =>
   CFG.development ||
@@ -80,12 +82,16 @@ export function Notice({ children, tone = "info" }) {
 }
 export function ErrorBox({ error, retry }) {
   return (
-    <div className="notice danger" role="alert">
+    <div className="notice danger error-box" role="alert">
       <strong>
-        {error?.status ? `HTTP ${error.status} · ` : ""}
-        {error?.message || String(error)}
+        {CFG.development && error?.status ? `HTTP ${error.status} · ` : ""}
+        {errorText(error)}
       </strong>
       {error?.hint && <p>{error.hint}</p>}
+      {CFG.development && error?.detail && <p>{error.detail}</p>}
+      {!CFG.development && error?.status >= 500 && (
+        <small>Kode untuk pengelola: {error.status}</small>
+      )}
       {CFG.development && error?.body && (
         <details>
           <summary>Detail respons</summary>
@@ -465,12 +471,17 @@ export function DialogProvider({ children }) {
             dialog.close();
           }}
         >
-          {dialog.render ? dialog.render(dialog.close) : dialog.children}
+          <ErrorBoundary title="Isi dialog gagal ditampilkan">
+            <DialogContent dialog={dialog} />
+          </ErrorBoundary>
         </Dialog>
       ))}
     </DialogContext.Provider>
   );
 }
+/** Rendered by a component of its own, so that the boundary above can catch it. */
+const DialogContent = ({ dialog }) =>
+  dialog.render ? dialog.render(dialog.close) : dialog.children;
 function Dialog({ title, onClose, children }) {
   const ref = useRef(null);
   const [busy, setBusy] = useState(false);

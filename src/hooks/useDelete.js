@@ -22,7 +22,7 @@ export function useDelete(menu, kind, remove, onDone) {
       notify(`${kind[0].toUpperCase()}${kind.slice(1)} “${name}” dihapus.`);
       onDone();
     } catch (error) {
-      notify(error.message, "danger");
+      notify(error, "danger");
     }
   };
 }

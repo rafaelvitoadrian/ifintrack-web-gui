@@ -276,7 +276,7 @@ test("login recognizes the backend credential response without masking service f
       (error) => {
         assert.equal(error.code, undefined);
         assert.equal(error.status, 503);
-        assert.equal(error.message, "Service unavailable");
+        assert.match(error.message, /Server sedang bermasalah/);
         return true;
       },
     );
