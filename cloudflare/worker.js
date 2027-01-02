@@ -16,7 +16,8 @@ export function targetUrl(raw) {
 
 /** Backends this site may contact. Any other address would make it an open proxy. */
 export function allowedHosts(env) {
-  const configured = [productionApi, defaultApi(env.AKUN_API_HOST), env.AKUN_DAILY_SCHEDULE_HOST, ...String(env.AKUN_ALLOWED_BACKENDS || '').split(',')];
+  const legacy = env.AKUN_DAILY_SCHEDULE_AUTH === 'session' ? '' : productionApi;
+  const configured = [legacy, defaultApi(env.AKUN_API_HOST), env.AKUN_DAILY_SCHEDULE_HOST, ...String(env.AKUN_ALLOWED_BACKENDS || '').split(',')];
   return [...new Set(configured.flatMap((raw) => {
     try { return [targetUrl(raw)]; } catch { return []; }
   }))];
@@ -135,7 +136,8 @@ async function route(request, env, assets) {
     if (env.AKUN_DAILY_SCHEDULE_AUTH === "session") {
       const schedule = /^\/__akun\/dailyschedule(?:\/|$)/i.test(url.pathname);
       const scheduler = env.AKUN_DAILY_SCHEDULE_HOST && targetUrl(env.AKUN_DAILY_SCHEDULE_HOST);
-      if (schedule !== (target === scheduler) || (schedule && /%|\\|\/\//.test(url.pathname)))
+      const shared = scheduler === targetUrl(defaultApi(env.AKUN_API_HOST));
+      if ((schedule ? target !== scheduler : (!shared && target === scheduler)) || (schedule && /%|\\|\/\//.test(url.pathname)))
         return json({ error: 'Target Daily Schedule tidak sesuai.' }, 403);
       if (schedule) for (const key of ['user', 'roles', 'filter']) headers.delete(key);
     }

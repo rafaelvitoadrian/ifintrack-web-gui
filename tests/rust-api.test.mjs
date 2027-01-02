@@ -188,3 +188,28 @@ test("DailySchedule Rust pins session requests to the scheduler and drops client
   assert.equal(await (await send(env.AKUN_DAILY_SCHEDULE_HOST, "dailyschedule/ping")).text(), "pong");
   assert.equal(hits, 1);
 });
+
+test("production Pages pins account and schedule to the embedded API", async (t) => {
+  const { onRequest } = await import("../functions/[[path]].js");
+  const api = "https://zestful-analysis-production-66fdf71a.up.railway.app";
+  const origin = "https://fintrack-new-gen.pages.dev";
+  const send = (path, host = api) => onRequest({
+    request: new Request(origin + "/__akun/" + path, {
+      headers: { "x-akun-target": host, authorization: "Bearer test", roles: "spoof" },
+    }),
+    env: { AKUN_API_HOST: productionApi, AKUN_ALLOWED_BACKENDS: "https://custom.example" },
+  });
+  const paths = [];
+  mock(t, async (url, opts) => {
+    assert.equal(new URL(url).origin, api);
+    assert.equal(opts.headers.get("authorization"), "Bearer test");
+    if (url.includes("/dailyschedule/")) assert.equal(opts.headers.has("roles"), false);
+    paths.push(new URL(url).pathname);
+    return new Response("ok");
+  });
+  assert.equal((await send("api/v1/akunkeuangan/test")).status, 200);
+  assert.equal((await send("dailyschedule/ping")).status, 200);
+  assert.equal((await send("dailyschedule/ping", "https://custom.example")).status, 403);
+  assert.equal((await send("dailyschedule/ping", productionApi)).status, 403);
+  assert.deepEqual(paths, ["/api/v1/akunkeuangan/test", "/dailyschedule/ping"]);
+});

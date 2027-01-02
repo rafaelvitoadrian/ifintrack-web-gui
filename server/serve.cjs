@@ -196,11 +196,11 @@ const schedulerHost = process.env.AKUN_DAILY_SCHEDULE_HOST
   ? normalizeHost(process.env.AKUN_DAILY_SCHEDULE_HOST)
   : "";
 const schedulerSession = process.env.AKUN_DAILY_SCHEDULE_AUTH === "session";
-if (schedulerSession && (!schedulerHost || schedulerHost === DEFAULT_API))
-  throw new Error("Set AKUN_DAILY_SCHEDULE_HOST to a dedicated scheduler URL");
+if (schedulerSession && !schedulerHost)
+  throw new Error("Set AKUN_DAILY_SCHEDULE_HOST to a trusted scheduler URL");
 const ALLOWED_TARGETS = new Set(
   [
-    "https://api-ifintrack.rafaelvito.online",
+    ...(schedulerSession ? [] : ["https://api-ifintrack.rafaelvito.online"]),
     DEFAULT_API,
     process.env.AKUN_DAILY_SCHEDULE_HOST,
     ...String(
@@ -383,12 +383,12 @@ function proxy(req, res, url) {
   const target = normalizeHost(rawTarget || DEFAULT_API);
 
   let targetUrl;
+  const requestPath = url.pathname.slice(PROXY_PREFIX.length);
+  const schedule = /^\/dailyschedule(?:\/|$)/i.test(requestPath);
   try {
     const targetBase = new URL(target);
     const basePath = targetBase.pathname.replace(/\/+$/, "");
-    const requestPath = url.pathname.slice(PROXY_PREFIX.length);
-    const schedule = /^\/dailyschedule(?:\/|$)/i.test(requestPath);
-    if (schedulerSession && schedule !== (target === schedulerHost))
+    if (schedulerSession && (schedule ? target !== schedulerHost : (target === schedulerHost && schedulerHost !== DEFAULT_API)))
       return sendJson(res, 403, { error: "Target Daily Schedule tidak sesuai." });
     if (schedulerSession && schedule && /%|\\|\/\//.test(requestPath))
       return sendJson(res, 400, { error: "Path tidak valid." });
@@ -407,7 +407,7 @@ function proxy(req, res, url) {
   // Preserve end-to-end auth and origin headers required by upstream services.
   if (targetUrl.origin !== new URL(target).origin)
     return sendJson(res, 403, { error: "Origin tujuan tidak sesuai." });
-  if (schedulerSession && target === schedulerHost)
+  if (schedulerSession && schedule)
     for (const key of ["user", "roles", "filter"]) delete headers[key];
   headers.host = targetUrl.host;
   Object.assign(headers, ngrokHeaders(targetUrl));
