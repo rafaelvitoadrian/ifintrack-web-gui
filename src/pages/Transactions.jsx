@@ -3,6 +3,7 @@ import { Icon } from "../components/Icon.jsx";
 import { API } from "../services/api.js";
 import { CFG } from "../services/config.js";
 import { useApp } from "../store/AppProvider.jsx";
+import { errorText } from "../utils/errors.js";
 import { useSettled, useTransactionPage } from "../hooks/useAccountData.js";
 import { fmtMoney, fmtDateTime } from "../utils/format.js";
 import { useTransactionEditor } from "../hooks/useTransactionEditor.js";
@@ -141,7 +142,7 @@ export default function Transactions() {
     try {
       record = (await API.getTransaksi(account.id, row.id)) || row;
     } catch (error) {
-      if (!row.name) return notify(error.message, "danger");
+      if (!row.name) return notify(error, "danger");
       warning = "Detail gagal dimuat; menampilkan data daftar.";
     }
     dialogs.open({
@@ -198,7 +199,7 @@ export default function Transactions() {
                         `${result.data?.size ?? "?"} transaksi dikirim ulang.`,
                       );
                     } catch (error) {
-                      notify(error.message, "danger");
+                      notify(error, "danger");
                     }
                   }
                 }}
@@ -222,7 +223,9 @@ export default function Transactions() {
     <>
       <PageHeader
         title="Transaksi"
-        subtitle={`${account.name} · ${account.accountNumber}`}
+        subtitle={[account.name, account.accountNumber]
+          .filter(Boolean)
+          .join(" · ")}
       >
         <Button
           permission="transaksi"
@@ -267,7 +270,7 @@ export default function Transactions() {
         className="entry-list"
         actions={
           <span className="result-count" role="status">
-            {total.toLocaleString("id-ID")} transaksi
+            {resource.data && `${total.toLocaleString("id-ID")} transaksi`}
           </span>
         }
       >
@@ -322,7 +325,7 @@ export default function Transactions() {
         </div>
         {categoryError && (
           <Notice tone="warn">
-            Kategori gagal dimuat: {categoryError.message}
+            Kategori gagal dimuat: {errorText(categoryError)}
           </Notice>
         )}
         <Resource resource={resource}>

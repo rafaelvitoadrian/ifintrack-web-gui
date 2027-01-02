@@ -7,6 +7,7 @@ import {
   Panel,
   Resource,
 } from "./components/ui.jsx";
+import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { Shell } from "./components/Shell.jsx";
 import { AccountPicker } from "./components/AccountPicker.jsx";
 import { fmtMoney } from "./utils/format.js";
@@ -27,29 +28,6 @@ const Users = React.lazy(() => import("./pages/Users.jsx"));
 const UserRoles = React.lazy(() => import("./pages/UserRoles.jsx"));
 const ApiDocs = React.lazy(() => import("./pages/ApiDocs.jsx"));
 const Settings = React.lazy(() => import("./pages/Settings.jsx"));
-
-class PageBoundary extends React.Component {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? (
-      <Panel title="Halaman belum dapat dimuat">
-        <div className="panel-body stack">
-          <p role="alert">
-            Periksa koneksi lalu muat ulang halaman untuk mencoba kembali.
-          </p>
-          <Button onClick={() => window.location.reload()}>
-            Muat ulang halaman
-          </Button>
-        </div>
-      </Panel>
-    ) : (
-      this.props.children
-    );
-  }
-}
 
 const pages = {
   dashboard: Dashboard,
@@ -132,7 +110,11 @@ function Workspace() {
   ].includes(tabs.active.route);
   return (
     <Shell>
-      <PageBoundary key={`${tabs.active.id}:${tabs.active.route}`}>
+      <ErrorBoundary
+        className="panel"
+        title="Halaman ini gagal ditampilkan"
+        key={`${tabs.active.id}:${tabs.active.route}`}
+      >
         <React.Suspense
           fallback={
             <div className="empty" role="status">
@@ -207,7 +189,7 @@ function Workspace() {
             />
           )}
         </React.Suspense>
-      </PageBoundary>
+      </ErrorBoundary>
     </Shell>
   );
 }

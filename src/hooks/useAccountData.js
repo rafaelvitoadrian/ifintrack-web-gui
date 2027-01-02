@@ -10,12 +10,12 @@ export const pageSize = 50;
 
 /**
  * `request`, or the same answer counted from every transaction when the server
- * has no such endpoint.
+ * has no such endpoint. `list` is the part every complete answer has.
  */
-async function orLocal(request, count, id, signal) {
+async function orLocal(request, list, count, id, signal) {
   try {
     const data = await request;
-    if (data && !Array.isArray(data)) return data;
+    if (Array.isArray(data?.[list])) return data;
   } catch (error) {
     if (![404, 405].includes(error.status)) throw error;
   }
@@ -78,6 +78,7 @@ export function useOverview(date) {
       const [data, recent, budgets] = await Promise.all([
         orLocal(
           API.ringkasanTransaksi(account.id, date, { signal }),
+          "daily",
           (rows, categories) => localOverview(rows, categories, date),
           account.id,
           signal,
@@ -115,6 +116,7 @@ export function useReport({ from, to, category }, withCategories) {
           { date_from: from, date_to: to, category_id: category },
           { signal },
         ),
+        "buckets",
         (rows, categories) =>
           localReport(rows, categories, { from, to, category }),
         account.id,

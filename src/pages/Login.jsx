@@ -4,6 +4,7 @@ import { defaultApi } from "../services/backend.js";
 import { CFG } from "../services/config.js";
 import { normalizeHost } from "../store/session.js";
 import { useApp } from "../store/AppProvider.jsx";
+import { errorText } from "../utils/errors.js";
 import { Button, ErrorBox, Field } from "../components/ui.jsx";
 import { Brand, Icon } from "../components/Icon.jsx";
 export default function Login() {
@@ -30,7 +31,7 @@ export default function Login() {
       const result = await API.ping(normalizeHost(host));
       setPing(`${result.note} · ${result.ms} ms`);
     } catch (failure) {
-      setPing(failure.message);
+      setPing(errorText(failure));
     } finally {
       setPingBusy(false);
     }

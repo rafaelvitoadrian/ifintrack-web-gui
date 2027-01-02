@@ -8,6 +8,7 @@ import { Payload } from "../utils/payload.js";
 import {
   Button,
   DataTable,
+  ErrorBox,
   Field,
   Notice,
   PageHeader,
@@ -89,7 +90,7 @@ export default function Users() {
         ),
       });
     } catch (error) {
-      notify(error.message, "danger");
+      notify(error, "danger");
     }
   }
   async function remove(row) {
@@ -111,7 +112,7 @@ export default function Users() {
     } catch (error) {
       dialogs.open({
         title: "Penghapusan ditolak backend",
-        children: <Notice tone="danger">{error.message}</Notice>,
+        children: <ErrorBox error={error} />,
       });
     }
   }

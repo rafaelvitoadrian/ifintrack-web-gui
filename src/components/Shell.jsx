@@ -1,9 +1,22 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useApp } from "../store/AppProvider.jsx";
 import { routes } from "../utils/tabs.js";
 import { AccountPicker } from "./AccountPicker.jsx";
 import { AIChat } from "./AIChat.jsx";
-import { Button, DataTable, Json, KeyValues, useDialogs } from "./ui.jsx";
+import {
+  Button,
+  DataTable,
+  Json,
+  KeyValues,
+  Notice,
+  useDialogs,
+} from "./ui.jsx";
+import { ErrorBoundary } from "./ErrorBoundary.jsx";
 import { API } from "../services/api.js";
 import { CFG } from "../services/config.js";
 import { Brand, Icon } from "./Icon.jsx";
@@ -32,7 +45,18 @@ const secondary = [
   "apidocs",
 ];
 
+function onConnection(listener) {
+  window.addEventListener("online", listener);
+  window.addEventListener("offline", listener);
+  return () => {
+    window.removeEventListener("online", listener);
+    window.removeEventListener("offline", listener);
+  };
+}
+const isOnline = () => navigator.onLine;
+
 export function Shell({ children }) {
+  const online = useSyncExternalStore(onConnection, isOnline);
   const {
     session,
     updateSession,
@@ -54,6 +78,7 @@ export function Shell({ children }) {
   const [chat, setChat] = useState("closed");
   const [logOpen, setLogOpen] = useState(false);
   const searchRef = useRef(null);
+  const searchBox = useRef(null);
   const mobileRef = useRef(null);
   const activeTabRef = useRef(null);
 
@@ -87,6 +112,15 @@ export function Shell({ children }) {
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   }, [tabs.dispatch, permissionsReady, canRoute]);
+  // A press anywhere else puts the results away, like every other dropdown.
+  useEffect(() => {
+    if (!query) return;
+    const outside = (event) => {
+      if (!searchBox.current?.contains(event.target)) setQuery("");
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [query]);
   const navigate = (route, params) => {
     go(route, params);
     setQuery("");
@@ -274,7 +308,7 @@ export function Shell({ children }) {
           >
             <Icon name="menu" />
           </Button>
-          <div className="quick-search">
+          <div className="quick-search" ref={searchBox}>
             <Icon name="search" />
             <input
               type="search"
@@ -295,7 +329,16 @@ export function Shell({ children }) {
             />
             <kbd>/</kbd>
             {query && (
-              <div className="search-results">
+              <div className="popup search-results">
+                <Button
+                  permission="transaksi"
+                  variant="quiet"
+                  disabled={!account || !query.trim()}
+                  onClick={() => navigate("transaksi", { query: query.trim() })}
+                >
+                  <Icon name="search" size={16} />
+                  <span>Cari transaksi “{query}”</span>
+                </Button>
                 {Object.keys(labels)
                   .filter(
                     (key) =>
@@ -303,18 +346,15 @@ export function Shell({ children }) {
                       labels[key].toLowerCase().includes(query.toLowerCase()),
                   )
                   .map((key) => (
-                    <Button key={key} onClick={() => navigate(key)}>
+                    <Button
+                      key={key}
+                      variant="quiet"
+                      onClick={() => navigate(key)}
+                    >
                       <Icon name={key} size={16} />
                       {labels[key]}
                     </Button>
                   ))}
-                <Button
-                  permission="transaksi"
-                  disabled={!account || !query.trim()}
-                  onClick={() => navigate("transaksi", { query: query.trim() })}
-                >
-                  Cari transaksi “{query}” <Icon name="arrow" size={16} />
-                </Button>
               </div>
             )}
           </div>
@@ -452,6 +492,14 @@ export function Shell({ children }) {
           className="workspace"
           tabIndex={-1}
         >
+          {!online && (
+            <div role="status">
+              <Notice tone="warn">
+                Anda sedang offline. Data dimuat lagi setelah perangkat
+                tersambung.
+              </Notice>
+            </div>
+          )}
           {children}
         </main>
         {chat !== "open" && !logOpen && canRoute("dashboard") && (
@@ -528,11 +576,17 @@ export function Shell({ children }) {
         </aside>
       )}
       {can("ai") && chat !== "closed" && (
-        <AIChat
-          hidden={chat === "minimized"}
-          onMinimize={() => setChat("minimized")}
+        <ErrorBoundary
+          className="ai-drawer"
+          title="Tebby gagal ditampilkan"
           onClose={() => setChat("closed")}
-        />
+        >
+          <AIChat
+            hidden={chat === "minimized"}
+            onMinimize={() => setChat("minimized")}
+            onClose={() => setChat("closed")}
+          />
+        </ErrorBoundary>
       )}
     </div>
   );
