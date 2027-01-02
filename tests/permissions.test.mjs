@@ -33,7 +33,10 @@ test("business writes default to denied before permission initialization", () =>
   assert.doesNotThrow(() =>
     assertRequestPermission("POST", "/api/v1/user/loginv2", {}),
   );
-  assert.throws(() => assertRequestPermission("POST", "/api/v1/user/login", {}), { code: "FRONTEND_PERMISSION_DENIED" });
+  assert.throws(
+    () => assertRequestPermission("POST", "/api/v1/user/login", {}),
+    { code: "FRONTEND_PERMISSION_DENIED" },
+  );
 });
 
 test("denied mutations stop before fetch, including auth:false, GET replay and unknown writes", async (t) => {
@@ -104,7 +107,9 @@ test("request policy applies the resource grant and requires Approve for forced 
         ),
       { code: "FRONTEND_PERMISSION_DENIED" },
     );
-    assert.doesNotThrow(() => assertRequestPermission("PUT", "/api/v2/user", {}));
+    assert.doesNotThrow(() =>
+      assertRequestPermission("PUT", "/api/v2/user", {}),
+    );
   } finally {
     restore();
   }
@@ -201,4 +206,15 @@ test("Approve includes Initiate and View; financial summaries require their data
   );
   assert.equal(toolMenu("create_category"), "kategori");
   assert.equal(toolMenu("arbitrary_action"), undefined);
+});
+
+test("the upload page needs the same grants as the upload itself", () => {
+  const level = (name) => ({ accessLevelName: name });
+  const only = permissionIndex([profile("FileUpload", level("Approve"))]);
+  assert.equal(canViewRoute(only, "fileupload"), false);
+  const both = permissionIndex([
+    profile("FileUpload", level("Approve")),
+    profile("UserAccount", level("Approve")),
+  ]);
+  assert.equal(canViewRoute(both, "fileupload"), true);
 });

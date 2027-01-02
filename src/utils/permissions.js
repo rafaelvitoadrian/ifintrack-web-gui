@@ -57,8 +57,8 @@ export function hasPermission(index, functionOrMenu, level = "view") {
   )
     return false;
   if (
-    (functionOrMenu === "audit" ||
-      (["fileupload", "integrasi"].includes(functionOrMenu) && required > 1)) &&
+    (["audit", "fileupload"].includes(functionOrMenu) ||
+      (functionOrMenu === "integrasi" && required > 1)) &&
     !hasPermission(index, "users", "approve")
   )
     return false;
